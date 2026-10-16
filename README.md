@@ -27,7 +27,7 @@ Game Intelligence needs a one-time **Set up knowledge base** (creates a local da
 
 ## Use it from Claude and Codex (MCP)
 
-Leikhus also runs as an MCP server, so agents can use the three tools directly: inspect a project, preview a generation spec, validate evidence, query knowledge. Run `bun run mcp:config [workspace-folder]` and paste the printed lines into Claude Code, Codex or Claude Desktop.
+Leikhus also runs as an MCP server, so agents can use the three tools directly: inspect a project, preview a generation spec, validate evidence, query knowledge. Switch it on and off with one command: `leikhus-mcp on [workspace-folder]`, `leikhus-mcp off`, `leikhus-mcp status` (after `ln -s "$PWD/scripts/leikhus-mcp" ~/.local/bin/leikhus-mcp`, or `bun run mcp:on` / `mcp:off`). It registers or removes the server in Claude Code and enables or disables it in Codex; new sessions pick the change up. It is off by default. For other clients, `bun run mcp:config [workspace-folder]` prints the setup lines.
 
 Agents get read-only tools by default. Folders must stay inside the allowed roots (`LEIKHUS_ROOTS`), and arguments are validated, never passed through a shell. Set `LEIKHUS_MCP_WRITE=1` to also expose the actions that change files (sample workspace, knowledge base setup).
 

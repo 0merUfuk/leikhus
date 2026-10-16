@@ -11,7 +11,9 @@
     "typecheck": "bunx tsc --noEmit",
     "setup": "bash scripts/setup.sh",
     "mcp": "bun server/mcp.ts",
-    "mcp:config": "bun scripts/mcp-config.ts"
+    "mcp:config": "bun scripts/mcp-config.ts",
+    "mcp:on": "bash scripts/leikhus-mcp on",
+    "mcp:off": "bash scripts/leikhus-mcp off"
   },
   "devDependencies": {
     "@types/bun": "latest",

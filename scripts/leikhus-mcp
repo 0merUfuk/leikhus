@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Turn the Leikhus MCP on or off for Claude Code and Codex.
+#   leikhus-mcp on [--write] [workspace-folder]   register and enable
+#   leikhus-mcp off                               remove from Claude Code, disable in Codex
+#   leikhus-mcp status
+# New Claude Code / Codex sessions pick the change up; open sessions keep their old state.
+set -euo pipefail
+SELF="$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "${BASH_SOURCE[0]}")"
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+SCRIPT="$ROOT/server/mcp.ts"
+BUN="$(command -v bun || echo "$HOME/.bun/bin/bun")"
+CODEX_CFG="$HOME/.codex/config.toml"
+STATE="$HOME/.config/leikhus/mcp-workspace"
+
+codex_enabled() {  # $1 = true|false ; creates the block if it is missing
+  [ -f "$CODEX_CFG" ] || return 0
+  python3 - "$CODEX_CFG" "$1" "$BUN" "$SCRIPT" "${2:-}" "${3:-}" <<'PY'
+import re,sys
+cfg,val,bun,script,ws,write=sys.argv[1:7]
+s=open(cfg).read()
+m=re.search(r'(?ms)^\[mcp_servers\.leikhus\]\n(.*?)(?=^\[|\Z)',s)
+if not m:
+    if val!="true": sys.exit(0)
+    env=f'LEIKHUS_WORKSPACE = "{ws}"'+(', LEIKHUS_MCP_WRITE = "1"' if write else '')
+    s=s.rstrip("\n")+f'\n\n[mcp_servers.leikhus]\ncommand = "{bun}"\nargs = ["{script}"]\nenv = {{ {env} }}\nenabled = true\n'
+else:
+    body=m.group(1)
+    body=re.sub(r'(?m)^enabled\s*=.*\n','',body)
+    if ws:
+        env=f'LEIKHUS_WORKSPACE = "{ws}"'+(', LEIKHUS_MCP_WRITE = "1"' if write else '')
+        body=re.sub(r'(?m)^env\s*=.*\n',f'env = {{ {env} }}\n',body)
+    body=body.rstrip("\n")+f'\nenabled = {val}\n'
+    s=s[:m.start(1)]+body+"\n"+s[m.end(1):]
+open(cfg,"w").write(s)
+PY
+}
+
+cmd="${1:-status}"; shift || true
+case "$cmd" in
+  on)
+    WRITE=""; WS=""
+    for a in "$@"; do if [ "$a" = "--write" ]; then WRITE=1; else WS="$(cd "$a" && pwd)"; fi; done
+    [ -n "$WS" ] || WS="$(cat "$STATE" 2>/dev/null || true)"
+    [ -n "$WS" ] || { [ -d "$ROOT/.workspaces/skyscraper" ] && WS="$ROOT/.workspaces/skyscraper" || WS="$ROOT/.workspaces/sample"; }
+    mkdir -p "$(dirname "$STATE")"; echo "$WS" > "$STATE"
+    claude mcp remove leikhus --scope user >/dev/null 2>&1 || true
+    ENVS=(-e "LEIKHUS_WORKSPACE=$WS"); [ -n "$WRITE" ] && ENVS+=(-e "LEIKHUS_MCP_WRITE=1")
+    claude mcp add leikhus --scope user "${ENVS[@]}" -- "$BUN" "$SCRIPT" >/dev/null
+    codex_enabled true "$WS" "$WRITE"
+    echo "Leikhus MCP: ON  (workspace: $WS$([ -n "$WRITE" ] && echo ', write tools enabled'))"
+    echo "Start a new Claude Code / Codex session to use it." ;;
+  off)
+    claude mcp remove leikhus --scope user >/dev/null 2>&1 || true
+    codex_enabled false
+    echo "Leikhus MCP: OFF" ;;
+  status)
+    if claude mcp get leikhus >/dev/null 2>&1; then echo "Claude Code: ON"; else echo "Claude Code: off"; fi
+    if grep -A6 '^\[mcp_servers.leikhus\]' "$CODEX_CFG" 2>/dev/null | grep -q '^enabled = true'; then echo "Codex: ON"; else echo "Codex: off"; fi ;;
+  *) echo "usage: leikhus-mcp on [--write] [workspace] | off | status"; exit 2 ;;
+esac
