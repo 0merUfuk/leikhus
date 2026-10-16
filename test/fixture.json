@@ -1,0 +1,24 @@
+{
+  "roots": ["~/repos"],
+  "groups": { "t": "Test" },
+  "tools": [
+    {
+      "id": "echoer", "name": "echoer", "group": "t", "summary": "echo", "bin": { "path": "/bin/echo" },
+      "health": "hi",
+      "actions": [
+        { "id": "hi", "label": "Hi", "args": ["hello"], "tier": "read" },
+        { "id": "say", "label": "Say", "args": ["say", "{msg}"], "tier": "read", "params": [{ "name": "msg", "label": "Message", "type": "text", "required": true }] },
+        { "id": "dir", "label": "Dir", "args": ["{d}"], "tier": "read", "params": [{ "name": "d", "label": "Dir", "type": "dir", "required": true }] },
+        { "id": "mut", "label": "Mutate", "args": ["mutated"], "tier": "write" }
+      ]
+    },
+    {
+      "id": "sleeper", "name": "sleeper", "group": "t", "summary": "sleep", "bin": { "path": "/bin/sleep" },
+      "actions": [
+        { "id": "long", "label": "Long", "args": ["30"], "tier": "read" },
+        { "id": "short", "label": "Short", "args": ["5"], "tier": "read", "timeoutMs": 300 }
+      ]
+    },
+    { "id": "ghost", "name": "ghost", "group": "t", "summary": "missing", "bin": "definitely-not-installed-xyz", "actions": [{ "id": "x", "label": "X", "args": [], "tier": "read" }] }
+  ]
+}
