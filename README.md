@@ -1,6 +1,6 @@
-# AI Tools Dashboard
+# Leikhus
 
-Local control center for the CLI tools in `~/repos` and Homebrew: live status, one-click actions, streamed output, run history.
+**Leikhus** (Old Norse *leikr*, game + *hús*, house: the house of play) is the local control room for the CLI tools in `~/repos` and Homebrew: live status, one-click actions, streamed output, run history.
 No mock data: every number comes from a real command on this machine.
 
 ```bash

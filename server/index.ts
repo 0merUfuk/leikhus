@@ -15,5 +15,5 @@ const app = createApp({
 // Loopback only: this dashboard executes local commands and must never be reachable from the network.
 const server = Bun.serve({ hostname: "127.0.0.1", port, idleTimeout: 30, fetch: app.fetch });
 
-console.log(`\n  AI Tools Dashboard  →  http://127.0.0.1:${server.port}/#token=${app.token}`);
+console.log(`\n  Leikhus  →  http://127.0.0.1:${server.port}/#token=${app.token}`);
 console.log(`  Token file: ${join(dataDir, "token")} (0600). Open the link once; a session cookie is set.\n`);

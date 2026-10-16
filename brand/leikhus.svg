@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="232"/></clipPath>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#131a2a"/><stop offset="1" stop-color="#07090d"/></radialGradient>
+    <linearGradient id="ribbon" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#3b6fd8" stop-opacity="0"/><stop offset="0.55" stop-color="#8fb8ff" stop-opacity="0.38"/><stop offset="1" stop-color="#f0b46a" stop-opacity="0.55"/></linearGradient>
+    <linearGradient id="stroke" gradientUnits="userSpaceOnUse" x1="214" y1="780" x2="810" y2="262"><stop offset="0" stop-color="#a9c9ff"/><stop offset="1" stop-color="#d6e6ff"/></linearGradient>
+    <filter id="soft" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1500" height="1500"><feGaussianBlur stdDeviation="60"/></filter>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1500" height="1500"><feGaussianBlur stdDeviation="14"/></filter>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <path d="M-60 900 C 220 640, 520 760, 780 430 S 1010 90, 1100 40" fill="none" stroke="url(#ribbon)" stroke-width="150" stroke-linecap="round" filter="url(#soft)"/>
+    <g fill="none" stroke="#8fb8ff" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" opacity="0.55" filter="url(#glow)">
+      <path d="M214 560 Q 400 500 512 262 Q 624 500 810 560"/>
+      <path d="M318 780 H706"/>
+    </g>
+    <g fill="none" stroke="url(#stroke)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M214 560 Q 400 500 512 262 Q 624 500 810 560"/>
+      <path d="M318 780 H706"/>
+    </g>
+    <g stroke="#8fb8ff" stroke-opacity="0.75" stroke-width="11" stroke-linecap="round" fill="none">
+      <path d="M512 520 L398 706 L626 706 Z"/>
+    </g>
+    <g>
+      <circle cx="512" cy="520" r="40" fill="#8fb8ff" opacity="0.4" filter="url(#glow)"/>
+      <circle cx="512" cy="520" r="26" fill="#e3eeff"/>
+      <circle cx="398" cy="706" r="40" fill="#8fb8ff" opacity="0.3" filter="url(#glow)"/>
+      <circle cx="398" cy="706" r="26" fill="#8fb8ff"/>
+      <circle cx="626" cy="706" r="40" fill="#f0b46a" opacity="0.45" filter="url(#glow)"/>
+      <circle cx="626" cy="706" r="26" fill="#f0b46a"/>
+    </g>
+    <rect x="1.5" y="1.5" width="1021" height="1021" rx="231" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="3"/>
+  </g>
+</svg>

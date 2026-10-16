@@ -17,7 +17,7 @@ function loginScreen(message = "") {
     try { await api.login(input.value); boot(); } catch (ex) { err.textContent = ex.message; }
   } },
     h("img", { src: "/assets/mark.svg", width: 36, height: 36, alt: "" }),
-    h("h1", null, "Tools Control"),
+    h("h1", null, "Leikhus"),
     h("p", null, "Local access token. It is printed in the terminal when the server starts and stored in ~/.config/ai-tools-dashboard/token."),
     input, err, h("button", { class: "btn primary", type: "submit" }, "Unlock"));
   
@@ -39,7 +39,7 @@ function shell() {
   const lock = h("button", { class: "btn ghost", onclick: async () => { await api.logout(); loginScreen(); } }, "Lock");
   app.replaceChildren(h("div", { class: "shell" },
     h("aside", { class: "side" },
-      h("div", { class: "brand" }, h("img", { src: "/assets/mark.svg", alt: "" }), "Tools Control"),
+      h("div", { class: "brand" }, h("img", { src: "/assets/mark.svg", alt: "" }), "Leikhus"),
       nav, foot),
     h("div", { class: "main" }, h("div", { class: "top" }, search, refresh, lock), main)));
   const renderNav = () => {
