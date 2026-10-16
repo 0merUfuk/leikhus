@@ -30,7 +30,10 @@ export function createApp(opts: Options) {
   const reg: Registry = loadRegistry(opts.registryFile);
   if (opts.roots?.length) reg.roots = opts.roots;
   const extraHosts = new Set((opts.allowedHosts ?? []).map((h) => h.toLowerCase()));
-  const samplePath = join(opts.workspacesDir ?? join(resolve(opts.webDir, ".."), ".workspaces"), "sample");
+  const workspacesDir = opts.workspacesDir ?? join(resolve(opts.webDir, ".."), ".workspaces");
+  const samplePath = join(workspacesDir, "sample");
+  // The sample workspace must always be allowed, wherever the repo was cloned.
+  reg.roots = [...new Set([...reg.roots, workspacesDir])];
   const token = loadToken(opts.dataDir, opts.token);
   const sessionValue = sha("session:" + token).toString("hex");
   const runner = new Runner(reg, opts.dataDir);

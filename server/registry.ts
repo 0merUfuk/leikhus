@@ -19,6 +19,8 @@ export interface Registry { roots: string[]; groups: Record<string, string>; too
 export const HOME = homedir();
 export const expand = (p: string) => (p === "~" ? HOME : p.startsWith("~/") ? join(HOME, p.slice(2)) : p);
 
+/** Tools installed by scripts/setup.sh live in <repo>/.tools/bin and win over anything else on PATH. */
+const LOCAL_TOOLS_BIN = join(import.meta.dir, "..", ".tools", "bin");
 const EXTRA_BIN_DIRS = ["/opt/homebrew/bin", "/usr/local/bin", join(HOME, ".local/bin"), join(HOME, ".genmedia/bin"), "/usr/bin", "/bin"];
 
 export function loadRegistry(file: string): Registry {
@@ -54,7 +56,7 @@ export function resolveBin(t: Tool): string[] | null {
     const p = expand(spec.path);
     exe = isExecutable(p) ? p : null;
   } else {
-    const dirs = [...(process.env.PATH ?? "").split(":"), ...EXTRA_BIN_DIRS];
+    const dirs = [LOCAL_TOOLS_BIN, ...(process.env.PATH ?? "").split(":"), ...EXTRA_BIN_DIRS];
     for (const d of dirs) { const p = join(d, spec.path); if (d && isExecutable(p)) { exe = p; break; } }
   }
   if (!exe) return null;

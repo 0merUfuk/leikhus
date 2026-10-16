@@ -8,7 +8,8 @@
     "start": "bun server/index.ts",
     "dev": "bun --watch server/index.ts",
     "test": "bun test",
-    "typecheck": "bunx tsc --noEmit"
+    "typecheck": "bunx tsc --noEmit",
+    "setup": "bash scripts/setup.sh"
   },
   "devDependencies": {
     "@types/bun": "latest",

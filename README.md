@@ -1,63 +1,56 @@
 # Leikhus
 
-**Leikhus** (Old Norse *leikr*, game + *hús*, house: the house of play) is the local control room for the CLI tools in `~/repos` and Homebrew: live status, one-click actions, streamed output, run history.
-No mock data: every number comes from a real command on this machine.
+**Leikhus** (Old Norse *leikr*, game + *hús*, house: the house of play) is one local control room for three game tools: **Game Context**, **Game Harness** and **Game Intelligence**. Pick a workspace once, then run, watch and replay everything from a simple dashboard. Everything runs on your own machine.
+
+> Private alpha, shared by invitation. Not open source: see `LICENSE`.
+
+## Quick start
+
+You need [Bun](https://bun.sh) (`brew install oven-sh/bun/bun`) and Python 3.11 or newer (`brew install python@3.13`). Qualified on macOS with Apple silicon.
 
 ```bash
-bun install
-bun run start        # prints a one-time login link (token in the URL fragment)
-bun test && bun run typecheck
+git clone https://github.com/0merUfuk/ai-tools-dashboard.git leikhus
+cd leikhus
+bun run setup     # installs the three tools into ./.tools and the dashboard dependencies
+bun run start     # prints a one-time login link, open it
 ```
 
-Default URL: `http://127.0.0.1:4747` (`PORT` to change). Data: `~/.config/ai-tools-dashboard` (`AITD_HOME`): `token` (0600), `runs.jsonl`.
+The link is the only login. Open it once and the browser stays signed in. On the first screen choose **Create a sample** to try everything on a sample game workspace, or point it at your own folder.
 
-## Add or change a tool
-
-Edit `registry/tools.json` (validated at startup). Each tool declares a `bin` (PATH name or path), an optional `repo`, a `version` probe, a `health` action (must be read-only, no params) and `actions`:
-
-- `tier: "read"` runs immediately; `tier: "write"` always asks for confirmation (and the server refuses without `confirm: true`).
-- `params` are typed and substituted into `args` as single argv elements: `text` (optional `pattern` regex, e.g. to keep values safe inside a JSON request), `dir` (existing directory inside `roots`) or `newdir` (fresh path inside `roots`, never overwrites, parent must be a real directory).
-
-## Security model
-
-- Binds `127.0.0.1` only. `Host` must be loopback (DNS-rebinding guard); state-changing requests must be same-origin.
-- Token auth (32 random bytes, constant-time compare), HttpOnly + SameSite=Strict cookie, login rate-limited (5/min).
-- No shell, ever: the browser can only invoke registry action ids; arguments are validated and passed as argv (`spawn`, no `sh -c`). Values starting with `-` are rejected, paths are confined to `roots`.
-- Limits: 60s default timeout, 256 KB output cap, 4 concurrent runs, process-group kill on cancel/timeout.
-- Strict CSP (`default-src 'none'`, own scripts/styles only); the UI never uses `innerHTML`.
-
-## Layout
-
-`server/` Bun server (`app.ts` routes + auth, `runner.ts` process lifecycle + history, `probe.ts` status/health, `registry.ts` validation) · `web/` zero-build ES modules · `test/` bun tests.
-Art: `web/assets/aurora.webp` generated with Higgsfield (`gpt_image_2`).
+Update later: `git pull && bun run setup`.
 
 ## What you see
 
-Three tools only: Game Context, Game Harness, Game Intelligence. Pick a **workspace** folder once on the Overview (or create a sample) and every action uses it. Helper actions (capabilities, sample creation) are marked `hidden` in the registry and not listed on tool pages. `bun test` runs sample workspace -> project -> preview through the real server and the installed CLIs.
+Three tools only. A **workspace** folder is chosen once on the Overview and every action uses it. Results are shown as a readable tree (switch to raw any time). Anything that changes files asks for confirmation first. Run history is kept locally.
 
-## Run it
+Game Intelligence needs a one-time **Set up knowledge base** (creates a local database). Its analysis and prediction commands use your own model key; the dashboard only exposes read-only queries.
 
-**On your machine (default, loopback only):** `bun install && bun run start`, then open the printed link.
+## Safety
 
-**Hosted (one container, one customer):** the image bundles the dashboard and the three tools.
+- Listens on `127.0.0.1` only. Token login, HttpOnly cookie, same-origin checks, rate-limited login.
+- No shell: the browser can only start actions defined in `registry/tools.json`; arguments are validated and passed as separate arguments.
+- Folders must be inside your allowed roots (default `~/repos`, plus Leikhus's own sample folder). Change with `LEIKHUS_ROOTS=/path/a,/path/b bun run start`.
+- 60 second timeout and 256 KB output cap per run.
+
+Data lives in `~/.config/ai-tools-dashboard` (token, history, knowledge base). Delete the folder to reset.
+
+## Add or change an action
+
+Edit `registry/tools.json` (validated at startup). Each action declares its arguments and a tier: `read` runs immediately, `write` always asks. Parameter types: `text` (optional `pattern`), `dir`, `newdir`. Helper actions can be marked `hidden`.
+
+## Tests
+
+`bun test` (includes a real run of sample workspace, project and preview through the installed tools) and `bun run typecheck`.
+
+## Docker (optional)
 
 ```bash
-docker run -d -p 8080:8080 -v leikhus-data:/data \
-  -e LEIKHUS_TOKEN=$(openssl rand -hex 32) \
-  -e LEIKHUS_ALLOWED_HOSTS=leikhus.your-domain.com \
-  ghcr.io/0merufuk/leikhus:latest
+docker build -t leikhus .
+docker run -d -p 8080:8080 -v leikhus-data:/data -e LEIKHUS_TOKEN=$(openssl rand -hex 32) -e LEIKHUS_ALLOWED_HOSTS=localhost leikhus
 ```
 
-Hosted mode refuses to start without a token of at least 32 characters, only answers for hosts you list, and sets `Secure` cookies behind HTTPS. Data (workspaces, history, knowledge base) lives in `/data`; give it a persistent volume. CI builds and pushes the image to GitHub Container Registry on every push to `master` (private package).
+Network mode refuses to start without a token of at least 32 characters and only answers for hosts you list (`LEIKHUS_ALLOWED_HOSTS`). Other settings: `PORT`, `LEIKHUS_HOST`, `LEIKHUS_ROOTS`, `LEIKHUS_WORKSPACES`, `LEIKHUS_FORCE_SECURE=1`. Inside a container the tools only see `/data`.
 
-Settings: `PORT`, `LEIKHUS_HOST`, `LEIKHUS_TOKEN`, `LEIKHUS_ALLOWED_HOSTS`, `LEIKHUS_ROOTS`, `LEIKHUS_WORKSPACES`, `LEIKHUS_FORCE_SECURE=1` (always set Secure cookies, for HTTPS proxies that do not send `X-Forwarded-Proto`).
+## Layout
 
-**Free, no plan: Docker + Cloudflare quick tunnel** (runs while your computer is on; the URL changes when the tunnel restarts):
-
-```bash
-docker network create lk
-docker run -d --name leikhus --network lk -v leikhus-data:/data -e LEIKHUS_TOKEN=<64 hex> -e LEIKHUS_FORCE_SECURE=1 -e LEIKHUS_ALLOWED_HOSTS=<tunnel host> leikhus:local
-docker run -d --name leikhus-tunnel --network lk cloudflare/cloudflared tunnel --no-autoupdate --url http://leikhus:8080
-```
-
-**Why not Vercel:** the tools are command line programs that need a persistent disk (file locks, SQLite, reference images). Vercel functions are short-lived and read-only, so this runs on a container host (Railway, Fly.io, any Docker host) instead.
+`server/` Bun server (routes + auth, process runner, status probes, registry) · `web/` zero-build ES modules · `registry/` tool definitions · `docker/wheels/` the three tool packages · `scripts/setup.sh` · `brand/` icon · `test/`.

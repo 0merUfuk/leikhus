@@ -23,8 +23,16 @@ export class Runner {
   private listeners = new Map<string, Set<Listener>>();
   private file: string;
 
+  private toolEnv: Record<string, string>;
+
   constructor(private reg: Registry, dataDir: string) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    // Keep Game Intelligence data in Leikhus's own data dir unless the user set it explicitly.
+    this.toolEnv = {
+      GIS_DATA_DIR: process.env.GIS_DATA_DIR ?? join(dataDir, "gis"),
+      GIS_DB_PATH: process.env.GIS_DB_PATH ?? join(dataDir, "gis", "gisbrain.db"),
+      PYTHON_DOTENV_DISABLED: "1",
+    };
     this.file = join(dataDir, "runs.jsonl");
     if (existsSync(this.file)) {
       const lines = readFileSync(this.file, "utf8").split("\n").filter(Boolean).slice(-300);
@@ -67,7 +75,7 @@ export class Runner {
     if (source === "user") this.runs.unshift(run);
     let child: ChildProcess;
     try {
-      child = spawn(exe, argv, { cwd, env: { ...process.env, NO_COLOR: "1", TERM: "dumb", CI: "1" }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+      child = spawn(exe, argv, { cwd, env: { ...process.env, ...this.toolEnv, NO_COLOR: "1", TERM: "dumb", CI: "1" }, stdio: ["ignore", "pipe", "pipe"], detached: true });
     } catch (e) {
       return this.finish(run, "failed", null, `spawn failed: ${(e as Error).message}\n`);
     }
