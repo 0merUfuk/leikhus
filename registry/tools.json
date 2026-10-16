@@ -91,7 +91,7 @@
               "type": "text",
               "required": true,
               "default": "preview-request.json",
-              "pattern": "^[A-Za-z0-9._/-]+\\.json$"
+              "pattern": "^(?!.*\\.\\.)(?!/)[A-Za-z0-9._/-]+\\.json$"
             }
           ]
         },
@@ -120,7 +120,7 @@
       "id": "game-harness",
       "name": "Game Harness",
       "group": "game",
-      "summary": "Checks who owns a task and whether the evidence is real. No provider calls.",
+      "summary": "Keeps the whole of game development in view: 26 concerns (design, art, audio, networking, legal, release...), what evidence your project has for each, and what only a person can judge.",
       "bin": "game-harness",
       "version": {
         "args": [
@@ -137,6 +137,144 @@
           ],
           "tier": "read",
           "hidden": true
+        },
+        {
+          "id": "dimensions",
+          "label": "Dimension map",
+          "desc": "The 26 things a game project has to keep in view",
+          "args": [
+            "dimensions"
+          ],
+          "tier": "read"
+        },
+        {
+          "id": "coverage",
+          "label": "Coverage",
+          "desc": "For every concern: is there evidence, what is missing, what a person must still judge",
+          "args": [
+            "coverage",
+            "--workspace",
+            "{ws}",
+            "--request",
+            "{\"profile_path\":\"{profile}\"}"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "ws",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "label": "Project profile",
+              "type": "text",
+              "required": true,
+              "default": "harness-profile.json",
+              "placeholder": "harness-profile.json",
+              "pattern": "^(?!.*\\.\\.)(?!/)[A-Za-z0-9._/-]+\\.json$"
+            }
+          ]
+        },
+        {
+          "id": "assess",
+          "label": "Assess a task",
+          "desc": "Which concerns does this change touch, and is the evidence there?",
+          "args": [
+            "assess",
+            "--workspace",
+            "{ws}",
+            "--request",
+            "{\"profile_path\":\"{profile}\",\"task\":\"{task}\"}"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "ws",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "label": "Project profile",
+              "type": "text",
+              "required": true,
+              "default": "harness-profile.json",
+              "placeholder": "harness-profile.json",
+              "pattern": "^(?!.*\\.\\.)(?!/)[A-Za-z0-9._/-]+\\.json$"
+            },
+            {
+              "name": "task",
+              "label": "What are you changing?",
+              "type": "text",
+              "required": true,
+              "json": true,
+              "placeholder": "add ranked matchmaking"
+            }
+          ]
+        },
+        {
+          "id": "check-profile",
+          "label": "Check profile",
+          "desc": "Validates a project profile against the dimension map",
+          "args": [
+            "check-profile",
+            "--workspace",
+            "{ws}",
+            "--request",
+            "{\"profile_path\":\"{profile}\"}"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "ws",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "profile",
+              "label": "Project profile",
+              "type": "text",
+              "required": true,
+              "default": "harness-profile.json",
+              "placeholder": "harness-profile.json",
+              "pattern": "^(?!.*\\.\\.)(?!/)[A-Za-z0-9._/-]+\\.json$"
+            }
+          ]
+        },
+        {
+          "id": "profile-template",
+          "label": "Starter profile",
+          "desc": "Prints a starter profile for your game traits; save it as harness-profile.json",
+          "args": [
+            "profile-template",
+            "--game",
+            "{game}",
+            "--traits",
+            "{traits}"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "game",
+              "label": "Game name",
+              "type": "text",
+              "required": true,
+              "default": "my-game",
+              "pattern": "^[A-Za-z0-9._-]{1,60}$"
+            },
+            {
+              "name": "traits",
+              "label": "Traits (comma list)",
+              "type": "text",
+              "required": false,
+              "placeholder": "multiplayer,pc",
+              "pattern": "^[a-z_,]{0,200}$"
+            }
+          ]
         },
         {
           "id": "inspect-registry",
@@ -163,7 +301,7 @@
               "type": "text",
               "required": true,
               "placeholder": "registry.json",
-              "pattern": "^[A-Za-z0-9._/-]+\\.json$"
+              "pattern": "^(?!.*\\.\\.)(?!/)[A-Za-z0-9._/-]+\\.json$"
             }
           ]
         },
@@ -192,7 +330,7 @@
               "type": "text",
               "required": true,
               "placeholder": "evidence.json",
-              "pattern": "^[A-Za-z0-9._/-]+\\.json$"
+              "pattern": "^(?!.*\\.\\.)(?!/)[A-Za-z0-9._/-]+\\.json$"
             },
             {
               "name": "sha",

@@ -21,7 +21,7 @@ Update later: `git pull && bun run setup`.
 
 ## What you see
 
-Three tools only. A **workspace** folder is chosen once on the Overview and every action uses it. Results are shown as a readable tree (switch to raw any time). Anything that changes files asks for confirmation first. Run history is kept locally.
+Three tools only. Game Harness knows the whole of game development: 26 concerns (design, art, audio, networking, legal, release, ...), keeps a per-game profile of what evidence you have for each, and tells you what is missing and what only a person can judge (`Coverage`, `Assess a task`, `Starter profile`). It never says anything is approved. A **workspace** folder is chosen once on the Overview and every action uses it. Results are shown as a readable tree (switch to raw any time). Anything that changes files asks for confirmation first. Run history is kept locally.
 
 Game Intelligence needs a one-time **Set up knowledge base** (creates a local database). Its analysis and prediction commands use your own model key; the dashboard only exposes read-only queries.
 
@@ -42,7 +42,7 @@ Data lives in `~/.config/leikhus` (token, history, knowledge base). Delete the f
 
 ## Add or change an action
 
-Edit `registry/tools.json` (validated at startup). Each action declares its arguments and a tier: `read` runs immediately, `write` always asks. Parameter types: `text` (optional `pattern`), `dir`, `newdir`. Helper actions can be marked `hidden`.
+Edit `registry/tools.json` (validated at startup). Each action declares its arguments and a tier: `read` runs immediately, `write` always asks. Parameter types: `text` (optional `pattern`; `json: true` for free text that goes inside a JSON request: it is escaped, so it can never add fields), `dir`, `newdir`. Helper actions can be marked `hidden`.
 
 ## Tests
 

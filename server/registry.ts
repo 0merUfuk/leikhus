@@ -5,7 +5,7 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "nod
 const lstatOrNull = (p: string) => { try { return lstatSync(p); } catch { return null; } };
 
 export type Tier = "read" | "write";
-export interface Param { name: string; label: string; type: "text" | "dir" | "newdir"; required?: boolean; placeholder?: string; pattern?: string; default?: string }
+export interface Param { name: string; label: string; type: "text" | "dir" | "newdir"; required?: boolean; placeholder?: string; pattern?: string; default?: string; json?: boolean }
 export interface Action { id: string; label: string; args: string[]; tier: Tier; desc?: string; params?: Param[]; timeoutMs?: number; hidden?: boolean }
 export interface BinSpec { path?: string; prefix?: string[] }
 export interface Tool {
@@ -78,7 +78,7 @@ export function buildArgs(a: Action, input: Record<string, unknown>, roots: stri
     const raw = input?.[p.name];
     const v = typeof raw === "string" ? raw.trim() : "";
     if (!v) { if (p.required) throw new ParamError(`${p.label} is required`); vals[p.name] = ""; continue; }
-    if (v.length > 500 || /[\0\r\n]/.test(v)) throw new ParamError(`${p.label} is invalid`);
+    if (v.length > (p.json ? 2000 : 500) || /[\0\r\n]/.test(v)) throw new ParamError(`${p.label} is invalid`);
     if (p.type === "dir" || p.type === "newdir") {
       const abs = resolve(expand(v));
       const ok = roots.map((r) => resolve(expand(r))).some((r) => abs === r || abs.startsWith(r + sep));
@@ -95,6 +95,11 @@ export function buildArgs(a: Action, input: Record<string, unknown>, roots: stri
       }
       vals[p.name] = abs;
     } else {
+      if (p.json) {
+        // Free text that lands inside a JSON request: escaped, so it can never add or change fields.
+        vals[p.name] = JSON.stringify(v).slice(1, -1);
+        continue;
+      }
       if (v.startsWith("-")) throw new ParamError(`${p.label} must not start with "-"`);
       if (p.pattern && !new RegExp(p.pattern).test(v)) throw new ParamError(`${p.label} is invalid`);
       vals[p.name] = v;

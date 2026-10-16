@@ -170,3 +170,16 @@ dialog::backdrop { background: rgba(3,5,8,.6); backdrop-filter: blur(3px); }
 .recent { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-top: 1px solid var(--line); text-decoration: none; color: inherit; }
 .panel > .recent:first-child { border-top: 0; } .recent:hover { background: var(--surface-2); }
 .err:empty { display: none; }
+
+.dim-table { font: 13px/1.5 var(--sans); display: grid; gap: 2px; }
+.dim-verdict { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; padding: 2px 0 10px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.dim-verdict strong { font-size: 15px; text-transform: capitalize; }
+.dim-verdict span, .dim-detail { color: var(--muted); }
+.dim-count { font: 11px var(--mono); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--muted); }
+.dim-row { display: grid; grid-template-columns: minmax(120px, 1.1fr) minmax(110px, .9fr) 1.4fr; gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+.dim-name { color: var(--text); }
+.dim-state { font: 11.5px var(--mono); color: var(--muted); }
+.dim-state.ok, .dim-count.ok { color: var(--ok); } .dim-state.warn, .dim-count.warn { color: var(--amber); }
+.dim-state.bad, .dim-count.bad { color: var(--fail); } .dim-state.mute, .dim-count.mute { color: var(--faint); }
+.dim-detail { font-size: 12px; }
+@media (max-width: 640px) { .dim-row { grid-template-columns: 1fr; } }

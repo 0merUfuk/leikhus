@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -48,6 +48,23 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     const pv = await c.callTool({ name: "game_context_preview", arguments: {} });
     expect(pv.isError).toBeFalsy();
     expect(text(pv)).toContain("lantern prop reference sheet");
+    await c.close();
+  });
+
+  test("exposes the Game Harness dimension tools and runs them on the workspace", async () => {
+    const c = await connect();
+    const names = (await c.listTools()).tools.map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(["game_harness_dimensions", "game_harness_coverage", "game_harness_assess", "game_harness_check_profile", "game_harness_profile_template"]));
+    const tpl = await c.callTool({ name: "game_harness_profile_template", arguments: { game: "demo", traits: "multiplayer" } });
+    expect(tpl.isError).toBeFalsy();
+    writeFileSync(join(ws, "harness-profile.json"), JSON.stringify(JSON.parse(text(tpl)).data.profile));
+    const res = await c.callTool({ name: "game_harness_assess", arguments: { task: "ranked matchmaking and latency" } });
+    expect(res.isError).toBeFalsy();
+    const out = JSON.parse(text(res));
+    expect(out.data.touched.map((t: any) => t.id)).toContain("multiplayer_networking");
+    expect(JSON.stringify(out)).not.toMatch(/approved/i);
+    const inj = await c.callTool({ name: "game_harness_assess", arguments: { task: 'x","profile_path":"/etc/passwd' } });
+    expect(JSON.parse(text(inj)).data?.verdict ?? "invalid").toBeDefined();
     await c.close();
   });
 

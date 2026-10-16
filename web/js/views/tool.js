@@ -3,6 +3,21 @@ import { api } from "../api.js";
 import { load, toolById, subscribe } from "../store.js";
 import { getWorkspace, isWorkspaceParam } from "../workspace.js";
 
+// Game Harness coverage/assess results read best as a short table; everything else stays a tree.
+const STATE_TONE = { evidence_present: "ok", review_claimed_current: "ok", partial_evidence: "warn", review_claimed_stale: "warn", no_evidence: "bad", unprofiled: "bad", declared_not_applicable: "mute", not_in_scope: "mute" };
+const VERDICT_TEXT = { unclear_scope: "No concern matched: here is the open checklist", needs_evidence: "Evidence is missing", needs_human_judgment: "Evidence is there, a person still has to judge", ready_for_owner: "Ready for the owner to decide" };
+function dimensionView(result) {
+  const d = result?.data;
+  const rows = d && (d.dimensions ?? d.touched);
+  if (!Array.isArray(rows) || !rows.length || !rows[0].state) return null;
+  const detail = (r) => r.gaps?.[0] ?? (r.why ? `${r.why.join(", ")} · ${r.confidence}` : r.claimed_reason ?? "");
+  const head = d.verdict ? h("div", { class: "dim-verdict" }, h("strong", null, d.verdict.replaceAll("_", " ")), h("span", null, VERDICT_TEXT[d.verdict] ?? "")) : h("div", { class: "dim-verdict" }, ...Object.entries(d.counts ?? {}).map(([k, n]) => h("span", { class: "dim-count " + (STATE_TONE[k] ?? "") }, `${n} ${k.replaceAll("_", " ")}`)));
+  const body = rows.map((r) => h("div", { class: "dim-row" }, h("span", { class: "dim-name" }, r.name ?? r.id.replaceAll("_", " ")),
+    h("span", { class: "dim-state " + (STATE_TONE[r.state] ?? "") }, r.state.replaceAll("_", " ")), h("span", { class: "dim-detail" }, detail(r))));
+  const extra = d.checklist?.length ? h("div", { class: "dim-detail" }, "Open: " + d.checklist.join(", ").replaceAll("_", " ")) : null;
+  return h("div", { class: "dim-table" }, head, ...body, extra);
+}
+
 export function toolView(main, id, focusAction) {
   const tool = toolById(id);
   if (!tool) { main.replaceChildren(h("a", { class: "crumb", href: "#/" }, "← Overview"), h("div", { class: "empty-state" }, "Unknown tool.")); return; }
@@ -33,7 +48,7 @@ export function toolView(main, id, focusAction) {
         state.textContent = `${r.status}${r.exitCode != null ? ` · exit ${r.exitCode}` : ""} · ${dur(r.startedAt, r.endedAt)}`;
         term.querySelector(".dot").className = "dot " + statusState(r.status);
         if (!out.textContent.trim()) out.append("(no output)");
-        try { const data = JSON.parse(out.textContent); if (data && typeof data === "object") { tree.replaceChildren(jsonTree(data)); out.hidden = true; tree.hidden = false; view.hidden = false; view.textContent = "Raw"; } } catch { /* plain text */ }
+        try { const data = JSON.parse(out.textContent); if (data && typeof data === "object") { tree.replaceChildren(dimensionView(data) ?? jsonTree(data)); out.hidden = true; tree.hidden = false; view.hidden = false; view.textContent = "Raw"; } } catch { /* plain text */ }
         if (r.tier === "write") load(true).catch(() => {});
       }
     };

@@ -1,5 +1,5 @@
 import { describe, expect, test, beforeAll } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../server/app.ts";
@@ -153,6 +153,38 @@ describe("game-tooling integration (real CLIs)", () => {
     expect(buildArgs(a, { ws: roots[0], path: "reg.json" }, roots)[4]).toBe('{"registry_path":"reg.json"}');
     expect(() => buildArgs(a, { ws: roots[0], path: 'x","y":"z.json' }, roots)).toThrow(ParamError);
     expect(() => buildArgs(act("game-harness", "validate-evidence"), { ws: roots[0], path: "e.json", sha: "ABC" }, roots)).toThrow(ParamError);
+  });
+  test("free-text task is escaped inside the JSON request and cannot add fields", () => {
+    const a = act("game-harness", "assess");
+    const nasty = 'tune "audio", ","x":"y} \\';
+    const args = buildArgs(a, { ws: roots[0], profile: "harness-profile.json", task: nasty }, roots);
+    const req = JSON.parse(args[4]);
+    expect(Object.keys(req).sort()).toEqual(["profile_path", "task"]);
+    expect(req.task).toBe(nasty);
+    expect(() => buildArgs(a, { ws: roots[0], profile: "../x.json", task: "t" }, roots)).toThrow(ParamError);   // path param still pattern-checked
+    expect(() => buildArgs(a, { ws: roots[0], profile: "p.json", task: "x".repeat(2001) }, roots)).toThrow(ParamError);
+    expect(() => buildArgs(a, { ws: roots[0], profile: "p.json", task: "a\nb" }, roots)).toThrow(ParamError);
+  });
+  test.skipIf(!installed)("harness dimension actions run for real against a profile", () => {
+    const w = join(roots[0], `aitd-hd-${process.pid}-${Date.now()}`);
+    mkdirSync(w, { recursive: true });
+    const bin = resolveBin(reg.tools.find((x) => x.id === "game-harness")!)!;
+    const run = (id: string, params: Record<string, string>) => {
+      const r = Bun.spawnSync([...bin, ...buildArgs(act("game-harness", id), params, roots)]);
+      return { code: r.exitCode, json: JSON.parse(r.stdout.toString()) };
+    };
+    try {
+      const t = run("profile-template", { game: "demo", traits: "multiplayer,pc" });
+      expect(t.json.status).toBe("ok");
+      writeFileSync(join(w, "harness-profile.json"), JSON.stringify(t.json.data.profile));
+      expect(run("check-profile", { ws: w, profile: "harness-profile.json" }).json.data.valid).toBe(true);
+      const cov = run("coverage", { ws: w, profile: "harness-profile.json" });
+      expect(cov.json.data.dimensions).toHaveLength(26);
+      const as = run("assess", { ws: w, profile: "harness-profile.json", task: "add ranked matchmaking and chat moderation" });
+      expect(as.json.data.verdict).toBe("needs_evidence");
+      expect(as.json.data.touched.map((x: any) => x.id)).toContain("multiplayer_networking");
+      expect(run("dimensions", {}).json.data.dimensions).toHaveLength(26);
+    } finally { rmSync(w, { recursive: true, force: true }); }
   });
   test.skipIf(!installed)("example -> project -> preview run through the real server and CLIs", async () => {
     const realApp = createApp({ registryFile: join(import.meta.dir, "../registry/tools.json"), dataDir, webDir: join(import.meta.dir, "../web"), token: TOKEN });
