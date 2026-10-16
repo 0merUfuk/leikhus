@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { createApp } from "./app.ts";
 
 const root = resolve(import.meta.dir, "..");
-const dataDir = process.env.AITD_HOME ?? join(homedir(), ".config", "ai-tools-dashboard");
+const dataDir = process.env.LEIKHUS_HOME ?? process.env.AITD_HOME ?? join(homedir(), ".config", "leikhus");
 const port = Number(process.env.PORT ?? 4747);
 
 const host = process.env.LEIKHUS_HOST ?? "127.0.0.1";
@@ -20,7 +20,7 @@ const workspacesDir = process.env.LEIKHUS_WORKSPACES ?? join(root, ".workspaces"
 mkdirSync(workspacesDir, { recursive: true });
 
 const app = createApp({
-  registryFile: process.env.AITD_REGISTRY ?? join(root, "registry", "tools.json"),
+  registryFile: process.env.LEIKHUS_REGISTRY ?? process.env.AITD_REGISTRY ?? join(root, "registry", "tools.json"),
   dataDir,
   webDir: join(root, "web"),
   token: hostedToken,

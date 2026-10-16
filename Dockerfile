@@ -16,7 +16,7 @@ COPY registry ./registry
 RUN useradd --create-home --uid 10001 leikhus && mkdir -p /data && chown leikhus /data
 USER leikhus
 ENV HOME=/home/leikhus PORT=8080 LEIKHUS_HOST=0.0.0.0 LEIKHUS_ROOTS=/data LEIKHUS_WORKSPACES=/data/workspaces \
-    AITD_HOME=/data/state GIS_DATA_DIR=/data/gis GIS_DB_PATH=/data/gis/gisbrain.db PYTHON_DOTENV_DISABLED=1
+    LEIKHUS_HOME=/data/state GIS_DATA_DIR=/data/gis GIS_DB_PATH=/data/gis/gisbrain.db PYTHON_DOTENV_DISABLED=1
 VOLUME /data
 EXPOSE 8080
 CMD ["bun", "server/index.ts"]

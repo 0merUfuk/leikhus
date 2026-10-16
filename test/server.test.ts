@@ -169,7 +169,7 @@ describe("game-tooling integration (real CLIs)", () => {
       }
       throw new Error("timeout");
     };
-    const base = join(homedir(), "repos/ai-tools-dashboard/.test-workspaces");
+    const base = join(homedir(), "repos/leikhus/.test-workspaces");
     mkdirSync(base, { recursive: true });
     const w = join(base, `ws-${process.pid}-${Date.now()}`);
     try {

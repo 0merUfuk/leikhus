@@ -7,7 +7,7 @@ import { Runner, RunError } from "./runner.ts";
 import { Prober } from "./probe.ts";
 
 export interface Options { registryFile: string; dataDir: string; webDir: string; token?: string; roots?: string[]; workspacesDir?: string; allowedHosts?: string[] }
-const COOKIE = "aitd_session";
+const COOKIE = "leikhus_session";
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".webp": "image/webp", ".svg": "image/svg+xml", ".json": "application/json", ".ico": "image/x-icon",

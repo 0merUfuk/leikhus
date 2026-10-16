@@ -9,7 +9,7 @@
 You need [Bun](https://bun.sh) (`brew install oven-sh/bun/bun`) and Python 3.11 or newer (`brew install python@3.13`). Qualified on macOS with Apple silicon.
 
 ```bash
-git clone https://github.com/0merUfuk/ai-tools-dashboard.git leikhus
+git clone https://github.com/0merUfuk/leikhus.git
 cd leikhus
 bun run setup     # installs the three tools into ./.tools and the dashboard dependencies
 bun run start     # prints a one-time login link, open it
@@ -32,7 +32,7 @@ Game Intelligence needs a one-time **Set up knowledge base** (creates a local da
 - Folders must be inside your allowed roots (default `~/repos`, plus Leikhus's own sample folder). Change with `LEIKHUS_ROOTS=/path/a,/path/b bun run start`.
 - 60 second timeout and 256 KB output cap per run.
 
-Data lives in `~/.config/ai-tools-dashboard` (token, history, knowledge base). Delete the folder to reset.
+Data lives in `~/.config/leikhus` (token, history, knowledge base). Delete the folder to reset.
 
 ## Add or change an action
 

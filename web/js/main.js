@@ -18,7 +18,7 @@ function loginScreen(message = "") {
   } },
     h("img", { src: "/assets/mark.svg", width: 36, height: 36, alt: "" }),
     h("h1", null, "Leikhus"),
-    h("p", null, "Local access token. It is printed in the terminal when the server starts and stored in ~/.config/ai-tools-dashboard/token."),
+    h("p", null, "Local access token. It is printed in the terminal when the server starts and stored in ~/.config/leikhus/token."),
     input, err, h("button", { class: "btn primary", type: "submit" }, "Unlock"));
   
   app.replaceChildren(h("main", { class: "login" }, form));
