@@ -10,17 +10,18 @@ const app = document.getElementById("app");
 let cleanup = null;
 
 function loginScreen(message = "") {
-  const input = h("input", { type: "password", name: "token", placeholder: "Access token", autocomplete: "current-password", required: true, "aria-label": "Access token", class: "tokeninput" });
+  const input = h("input", { type: "password", name: "token", placeholder: "Paste token", autocomplete: "current-password", required: true, "aria-label": "Access token", class: "tokeninput" });
   const err = h("div", { class: "err", role: "alert" }, message);
   const form = h("form", { onsubmit: async (e) => {
     e.preventDefault(); err.textContent = "";
     try { await api.login(input.value); boot(); } catch (ex) { err.textContent = ex.message; }
   } },
-    h("img", { src: "/assets/mark.svg", width: 36, height: 36, alt: "" }),
+    h("img", { class: "mark", src: "/assets/mark.svg", width: 44, height: 44, alt: "" }),
     h("h1", null, "Leikhus"),
-    h("p", null, "Local access token. It is printed in the terminal when the server starts and stored in ~/.config/leikhus/token."),
-    input, err, h("button", { class: "btn primary", type: "submit" }, "Unlock"));
-  
+    h("p", null, "Enter your access token to continue."),
+    input, err, h("button", { class: "btn primary", type: "submit" }, "Unlock"),
+    h("p", { class: "hint" }, "Token: ", h("code", null, "~/.config/leikhus/token"), h("br"), "or open the link printed by ", h("code", null, "bun run start")));
+
   app.replaceChildren(h("main", { class: "login" }, form));
   input.focus();
 }

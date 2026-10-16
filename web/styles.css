@@ -84,7 +84,8 @@ h1 { margin: 0; font-size: clamp(26px, 3.4vw, 38px); font-weight: 600; letter-sp
 .action-row .title { font-weight: 500; } .action-row .desc { color: var(--muted); font-size: 12.5px; }
 .params { display: grid; gap: 8px; }
 .field { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
-input[type=text], input[type=search] { width: 100%; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--line-2); background: rgba(0,0,0,.35); outline: none; transition: border-color .15s; }
+input[type=text], input[type=search], input[type=password] { width: 100%; padding: 8px 11px; border-radius: 9px; border: 1px solid var(--line-2); background: rgba(0,0,0,.35); color: var(--text); outline: none; transition: border-color .15s, box-shadow .15s; }
+input::placeholder { color: var(--faint); }
 input:focus { border-color: var(--ice); }
 .term { position: sticky; top: 20px; }
 .term pre { margin: 0; padding: 14px 16px; min-height: 280px; max-height: 62dvh; overflow: auto; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: #cdd5e4; }
@@ -118,8 +119,16 @@ dialog::backdrop { background: rgba(3,5,8,.6); backdrop-filter: blur(3px); }
 
 /* login */
 .login { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
-.login form { width: min(400px, 100%); display: grid; gap: 14px; padding: 28px; border: 1px solid var(--line-2); border-radius: 20px; background: rgba(10,13,19,.7); backdrop-filter: blur(22px); }
-.login h1 { font-size: 28px; } .login p { color: var(--muted); margin: 0; font-size: 13px; }
+.login form { width: min(380px, 100%); display: grid; gap: 14px; justify-items: stretch; padding: 34px 30px 30px; border: 1px solid var(--line); border-radius: 22px; background: rgba(12,15,22,.55); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); }
+.login .mark { width: 44px; height: 44px; margin-bottom: 4px; }
+.login h1 { font-size: 26px; letter-spacing: -.03em; }
+.login p { color: var(--muted); margin: -4px 0 6px; font-size: 14px; line-height: 1.5; }
+.login input.tokeninput { padding: 13px 14px; border-radius: 12px; font-size: 15px; letter-spacing: .04em; }
+.login input.tokeninput:focus { border-color: var(--ice); box-shadow: 0 0 0 3px rgba(143,184,255,.14); }
+.login .btn.primary { justify-content: center; padding: 12px 14px; border-radius: 12px; font-size: 15px; background: #ece8e0; }
+.login .btn.primary:hover:not(:disabled) { background: #f6f3ed; }
+.login .hint { font-size: 12.5px; color: var(--faint); margin: 6px 0 0; text-align: center; }
+.login .hint code { font: 12px var(--mono); color: var(--muted); }
 .err { color: var(--fail); font-size: 13px; min-height: 1.2em; }
 
 .toasts { position: fixed; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 50; }
@@ -160,3 +169,4 @@ dialog::backdrop { background: rgba(3,5,8,.6); backdrop-filter: blur(3px); }
 .j-string { color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; } .j-number { color: var(--amber); } .j-boolean { color: var(--ok); } .j-null { color: var(--faint); }
 .recent { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-top: 1px solid var(--line); text-decoration: none; color: inherit; }
 .panel > .recent:first-child { border-top: 0; } .recent:hover { background: var(--surface-2); }
+.err:empty { display: none; }
