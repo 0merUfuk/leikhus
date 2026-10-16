@@ -113,7 +113,16 @@ describe("running actions", () => {
 describe("registry validation", () => {
   test("shipped registry is valid and every health action is a read action", () => {
     const reg = loadRegistry(join(import.meta.dir, "../registry/tools.json"));
-    expect(reg.tools.length).toBeGreaterThan(10);
+    expect(reg.tools.map((t) => t.id)).toEqual(["game-context", "game-harness", "gisbrain"]);
+  });
+  test("hidden helper actions and defaults reach the UI; no action needs a typed workspace path", () => {
+    const reg = loadRegistry(join(import.meta.dir, "../registry/tools.json"));
+    const all = reg.tools.flatMap((t) => t.actions.map((a) => ({ t: t.id, a })));
+    expect(all.filter(({ a }) => a.hidden).length).toBeGreaterThanOrEqual(3);
+    const preview = reg.tools[0].actions.find((a) => a.id === "preview")!;
+    expect(preview.params!.find((p) => p.name === "request")!.default).toBe("preview-request.json");
+    // every query action has at least one filter the CLI accepts
+    for (const a of reg.tools[2].actions.filter((x) => x.id.startsWith("query-"))) expect(a.args.join(" ")).toMatch(/--(pattern|mechanic|emotion)/);
   });
 });
 

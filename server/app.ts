@@ -74,7 +74,7 @@ export function createApp(opts: Options) {
         groups: reg.groups,
         tools: reg.tools.map((t) => ({
           id: t.id, name: t.name, group: t.group, summary: t.summary, status: byId.get(t.id),
-          actions: t.actions.map((a) => ({ id: a.id, label: a.label, cmd: [typeof t.bin === "string" ? t.bin : basename(t.bin?.path ?? t.id), ...a.args].join(" "), desc: a.desc, tier: a.tier, params: a.params ?? [], health: t.health === a.id })),
+          actions: t.actions.map((a) => ({ id: a.id, label: a.label, cmd: [typeof t.bin === "string" ? t.bin : basename(t.bin?.path ?? t.id), ...a.args].join(" "), desc: a.desc, tier: a.tier, params: a.params ?? [], health: t.health === a.id, hidden: !!a.hidden })),
         })),
       });
     }

@@ -3,18 +3,14 @@
     "~/repos"
   ],
   "groups": {
-    "game": "Game",
-    "memory": "Memory & Context",
-    "generation": "Generation",
-    "agents": "Agents",
-    "ops": "Operations & Data"
+    "game": "Game tools"
   },
   "tools": [
     {
       "id": "game-context",
-      "name": "game-context",
+      "name": "Game Context",
       "group": "game",
-      "summary": "Reference-first generation context. Prepares context, never executes generation.",
+      "summary": "Prepares reference-first generation context. Never runs generation.",
       "bin": "game-context",
       "version": {
         "args": [
@@ -29,51 +25,80 @@
           "args": [
             "capabilities"
           ],
-          "tier": "read"
+          "tier": "read",
+          "hidden": true
         },
         {
           "id": "example",
-          "label": "Create example workspace",
+          "label": "Create sample workspace",
           "args": [
             "example",
             "--workspace-root",
             "{root}"
           ],
           "tier": "write",
-          "desc": "Writes a labeled synthetic workspace at a fresh path",
+          "hidden": true,
           "params": [
             {
               "name": "root",
               "label": "New workspace path",
               "type": "newdir",
-              "required": true,
-              "placeholder": "~/repos/ai-tools-dashboard/.workspaces/demo"
+              "required": true
             }
           ]
         },
         {
           "id": "project",
           "label": "Inspect project",
+          "desc": "Games, references, profiles and tasks",
           "args": [
             "project",
             "--workspace-root",
             "{root}"
           ],
           "tier": "read",
-          "desc": "Games, references, profiles, tasks and issues",
           "params": [
             {
               "name": "root",
               "label": "Workspace",
               "type": "dir",
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "preview",
+          "label": "Preview a spec",
+          "desc": "Builds the generation spec. Never runs generation.",
+          "args": [
+            "preview",
+            "--workspace-root",
+            "{root}",
+            "--request",
+            "{request}"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "root",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "request",
+              "label": "Request file",
+              "type": "text",
               "required": true,
-              "placeholder": "~/repos/<workspace>"
+              "default": "preview-request.json",
+              "pattern": "^[A-Za-z0-9._/-]+\\.json$"
             }
           ]
         },
         {
           "id": "history",
-          "label": "Export history",
+          "label": "History",
+          "desc": "Earlier exports",
           "args": [
             "history",
             "--workspace-root",
@@ -85,38 +110,7 @@
               "name": "root",
               "label": "Workspace",
               "type": "dir",
-              "required": true,
-              "placeholder": "~/repos/<workspace>"
-            }
-          ]
-        },
-        {
-          "id": "preview",
-          "label": "Preview generation spec",
-          "args": [
-            "preview",
-            "--workspace-root",
-            "{root}",
-            "--request",
-            "{request}"
-          ],
-          "tier": "read",
-          "desc": "Builds the spec only; never runs generation",
-          "params": [
-            {
-              "name": "root",
-              "label": "Workspace",
-              "type": "dir",
-              "required": true,
-              "placeholder": "~/repos/<workspace>"
-            },
-            {
-              "name": "request",
-              "label": "Request file (workspace-relative)",
-              "type": "text",
-              "required": true,
-              "placeholder": "preview-request.json",
-              "pattern": "^[A-Za-z0-9._/-]+\\.json$"
+              "required": true
             }
           ]
         }
@@ -124,9 +118,9 @@
     },
     {
       "id": "game-harness",
-      "name": "game-harness",
+      "name": "Game Harness",
       "group": "game",
-      "summary": "Local ownership and evidence validation. No worker launch, no provider calls.",
+      "summary": "Checks who owns a task and whether the evidence is real. No provider calls.",
       "bin": "game-harness",
       "version": {
         "args": [
@@ -141,11 +135,13 @@
           "args": [
             "capabilities"
           ],
-          "tier": "read"
+          "tier": "read",
+          "hidden": true
         },
         {
           "id": "inspect-registry",
           "label": "Inspect registry",
+          "desc": "Read-only view of a supervisor registry",
           "args": [
             "inspect-registry",
             "--workspace",
@@ -154,18 +150,16 @@
             "{\"registry_path\":\"{path}\"}"
           ],
           "tier": "read",
-          "desc": "Read-only ownership view of a supervisor registry file",
           "params": [
             {
               "name": "ws",
               "label": "Workspace",
               "type": "dir",
-              "required": true,
-              "placeholder": "~/repos/<workspace>"
+              "required": true
             },
             {
               "name": "path",
-              "label": "Registry file (workspace-relative)",
+              "label": "Registry file",
               "type": "text",
               "required": true,
               "placeholder": "registry.json",
@@ -176,6 +170,7 @@
         {
           "id": "validate-evidence",
           "label": "Validate evidence",
+          "desc": "Checks an evidence file against a SHA-256 you trust",
           "args": [
             "validate-evidence",
             "--workspace",
@@ -184,18 +179,16 @@
             "{\"evidence_path\":\"{path}\",\"sha256\":\"{sha}\"}"
           ],
           "tier": "read",
-          "desc": "Checks an evidence bundle against an independently supplied SHA-256",
           "params": [
             {
               "name": "ws",
               "label": "Workspace",
               "type": "dir",
-              "required": true,
-              "placeholder": "~/repos/<workspace>"
+              "required": true
             },
             {
               "name": "path",
-              "label": "Evidence file (workspace-relative)",
+              "label": "Evidence file",
               "type": "text",
               "required": true,
               "placeholder": "evidence.json",
@@ -206,7 +199,6 @@
               "label": "Trusted SHA-256",
               "type": "text",
               "required": true,
-              "placeholder": "64 lowercase hex chars",
               "pattern": "^[0-9a-f]{64}$"
             }
           ]
@@ -215,7 +207,7 @@
     },
     {
       "id": "gisbrain",
-      "name": "gisbrain",
+      "name": "Game Intelligence",
       "group": "game",
       "summary": "Evidence-grounded game-design understanding and prediction.",
       "bin": "gisbrain",
@@ -229,12 +221,12 @@
       "actions": [
         {
           "id": "stats",
-          "label": "Stats",
+          "label": "Knowledge stats",
+          "desc": "What the knowledge base holds",
           "args": [
             "stats"
           ],
-          "tier": "read",
-          "desc": "Knowledge, extraction, prediction state"
+          "tier": "read"
         },
         {
           "id": "capabilities",
@@ -242,20 +234,12 @@
           "args": [
             "capabilities"
           ],
-          "tier": "read"
-        },
-        {
-          "id": "init",
-          "label": "Initialise database",
-          "args": [
-            "init"
-          ],
-          "tier": "write",
-          "desc": "Creates the local schema and runtime directories"
+          "tier": "read",
+          "hidden": true
         },
         {
           "id": "query-pattern",
-          "label": "Query patterns",
+          "label": "Search patterns",
           "args": [
             "query",
             "--pattern",
@@ -275,29 +259,8 @@
           ]
         },
         {
-          "id": "query-genre",
-          "label": "Query by genre",
-          "args": [
-            "query",
-            "--genre",
-            "{genre}",
-            "--limit",
-            "20"
-          ],
-          "tier": "read",
-          "params": [
-            {
-              "name": "genre",
-              "label": "Genre",
-              "type": "text",
-              "required": true,
-              "placeholder": "e.g. roguelike"
-            }
-          ]
-        },
-        {
           "id": "query-mechanic",
-          "label": "Query by mechanic",
+          "label": "Search mechanics",
           "args": [
             "query",
             "--mechanic",
@@ -315,565 +278,18 @@
               "placeholder": "e.g. crafting"
             }
           ]
+        },
+        {
+          "id": "init",
+          "label": "Set up knowledge base",
+          "desc": "Creates the local database. Run once.",
+          "args": [
+            "init"
+          ],
+          "tier": "write"
         }
       ],
       "healthLine": "Error:.*"
-    },
-    {
-      "id": "rifja",
-      "name": "rifja",
-      "group": "memory",
-      "summary": "Offline, evidence-aware continuity for local agent sessions and Git.",
-      "bin": "rifja",
-      "version": {
-        "args": [
-          "--version"
-        ]
-      },
-      "health": "projects",
-      "actions": [
-        {
-          "id": "doctor",
-          "label": "Doctor",
-          "args": [
-            "doctor"
-          ],
-          "tier": "read",
-          "timeoutMs": 180000,
-          "desc": "Integrity and source coverage (can take over a minute)"
-        },
-        {
-          "id": "projects",
-          "label": "Projects",
-          "args": [
-            "project",
-            "list"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "daily",
-          "label": "Today's activity",
-          "args": [
-            "daily"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "tasks",
-          "label": "Open tasks",
-          "args": [
-            "tasks"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "search",
-          "label": "Search evidence",
-          "args": [
-            "search",
-            "{query}"
-          ],
-          "tier": "read",
-          "params": [
-            {
-              "name": "query",
-              "label": "Query",
-              "type": "text",
-              "required": true,
-              "placeholder": "e.g. dashboard"
-            }
-          ]
-        },
-        {
-          "id": "refresh",
-          "label": "Refresh sources",
-          "args": [
-            "refresh"
-          ],
-          "tier": "write",
-          "desc": "Incrementally imports configured sources",
-          "timeoutMs": 180000
-        }
-      ]
-    },
-    {
-      "id": "engram",
-      "name": "engram",
-      "group": "memory",
-      "summary": "Persistent memory store for AI coding agents.",
-      "bin": "engram",
-      "version": {
-        "args": [
-          "--version"
-        ]
-      },
-      "health": "stats",
-      "actions": [
-        {
-          "id": "stats",
-          "label": "Stats",
-          "args": [
-            "stats"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "search",
-          "label": "Search memories",
-          "args": [
-            "search",
-            "{query}",
-            "--all",
-            "--limit",
-            "10"
-          ],
-          "tier": "read",
-          "params": [
-            {
-              "name": "query",
-              "label": "Query",
-              "type": "text",
-              "required": true
-            }
-          ]
-        }
-      ],
-      "healthLine": "Sessions:.*"
-    },
-    {
-      "id": "beme",
-      "name": "beme",
-      "group": "memory",
-      "summary": "Personal execution-context runtime with scoped, provenance-tracked context.",
-      "bin": {
-        "path": "~/.local/bin/beme"
-      },
-      "version": {
-        "args": [
-          "--version"
-        ]
-      },
-      "health": "status",
-      "actions": [
-        {
-          "id": "status",
-          "label": "Status",
-          "args": [
-            "status",
-            "--json"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "doctor",
-          "label": "Doctor",
-          "args": [
-            "doctor",
-            "--json"
-          ],
-          "tier": "read"
-        }
-      ]
-    },
-    {
-      "id": "skuggsja",
-      "name": "skuggsja",
-      "group": "memory",
-      "summary": "Local-first Rewind for AI coding agents: privacy-safe activity aggregate.",
-      "bin": "skuggsja",
-      "version": {
-        "args": [
-          "version"
-        ]
-      },
-      "actions": [
-        {
-          "id": "aggregate",
-          "label": "Generate aggregate (JSON)",
-          "args": [
-            "--once",
-            "--json",
-            "--no-open"
-          ],
-          "tier": "write",
-          "desc": "Writes the regenerable Rewind artifact",
-          "timeoutMs": 120000
-        }
-      ]
-    },
-    {
-      "id": "higgsfield",
-      "name": "Higgsfield",
-      "group": "generation",
-      "summary": "Image, video and website workflows from the terminal.",
-      "bin": "higgsfield",
-      "version": {
-        "args": [
-          "--version"
-        ]
-      },
-      "health": "account",
-      "actions": [
-        {
-          "id": "account",
-          "label": "Credits",
-          "args": [
-            "account",
-            "status"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "models-image",
-          "label": "Image models",
-          "args": [
-            "model",
-            "list",
-            "--image"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "models-video",
-          "label": "Video models",
-          "args": [
-            "model",
-            "list",
-            "--video"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "recent",
-          "label": "Recent generations",
-          "args": [
-            "generate",
-            "list"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "cost",
-          "label": "Estimate image cost",
-          "args": [
-            "generate",
-            "cost",
-            "nano_banana_2_lite",
-            "--prompt",
-            "{prompt}"
-          ],
-          "tier": "read",
-          "params": [
-            {
-              "name": "prompt",
-              "label": "Prompt",
-              "type": "text",
-              "required": true
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "genmedia",
-      "name": "genmedia",
-      "group": "generation",
-      "summary": "Agent-first CLI for the fal.ai model catalog.",
-      "bin": {
-        "path": "~/.genmedia/bin/genmedia"
-      },
-      "version": {
-        "args": [
-          "version"
-        ],
-        "regex": "\"version\":\\s*\"([^\"]+)\""
-      },
-      "health": "version",
-      "actions": [
-        {
-          "id": "version",
-          "label": "Version / updates",
-          "args": [
-            "version"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "models",
-          "label": "Search models",
-          "args": [
-            "models",
-            "{query}"
-          ],
-          "tier": "read",
-          "params": [
-            {
-              "name": "query",
-              "label": "Query",
-              "type": "text",
-              "required": true,
-              "placeholder": "e.g. text-to-image"
-            }
-          ]
-        },
-        {
-          "id": "pricing",
-          "label": "Model pricing",
-          "args": [
-            "pricing",
-            "{endpoint}"
-          ],
-          "tier": "read",
-          "params": [
-            {
-              "name": "endpoint",
-              "label": "Endpoint ID",
-              "type": "text",
-              "required": true,
-              "placeholder": "fal-ai/flux/dev"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "eidir",
-      "name": "eidir",
-      "group": "generation",
-      "summary": "AI asset generation for GitHub Actions via genmedia, with cost governance.",
-      "repo": "~/repos/eidir",
-      "actions": []
-    },
-    {
-      "id": "hermes",
-      "name": "Hermes Agent",
-      "group": "agents",
-      "summary": "Agent runtime with gateway, scheduled jobs and multi-provider models.",
-      "bin": {
-        "path": "~/.local/bin/hermes"
-      },
-      "version": {
-        "args": [
-          "--version"
-        ],
-        "regex": "v([\\d.]+)"
-      },
-      "health": "status",
-      "actions": [
-        {
-          "id": "status",
-          "label": "Status",
-          "args": [
-            "status"
-          ],
-          "tier": "read"
-        }
-      ],
-      "healthLine": "Gateway:.*"
-    },
-    {
-      "id": "the-matrix",
-      "name": "the-matrix (neo / trinity)",
-      "group": "agents",
-      "summary": "Provisions and maintains agent ecosystems for Claude Code and Codex.",
-      "repo": "~/repos/the-matrix",
-      "bin": {
-        "path": "~/repos/the-matrix/bin/trinity"
-      },
-      "actions": [
-        {
-          "id": "trinity-health",
-          "label": "Trinity health (read-only)",
-          "args": [
-            "health",
-            "--path",
-            "{dir}"
-          ],
-          "tier": "read",
-          "params": [
-            {
-              "name": "dir",
-              "label": "Project directory",
-              "type": "dir",
-              "required": true,
-              "placeholder": "~/repos/the-matrix"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "agent-gauntlet",
-      "name": "Agent Gauntlet",
-      "group": "agents",
-      "summary": "Reproducible agent reliability calibration.",
-      "repo": "~/repos/agent-gauntlet",
-      "bin": {
-        "path": "~/repos/agent-gauntlet/.venv/bin/gauntlet"
-      },
-      "actions": [
-        {
-          "id": "list",
-          "label": "List scenarios",
-          "args": [
-            "list"
-          ],
-          "tier": "read"
-        }
-      ]
-    },
-    {
-      "id": "resource-guard",
-      "name": "local-resource-guard",
-      "group": "ops",
-      "summary": "Local admission control and compiler-cache lifecycle; never kills or prunes runs.",
-      "bin": "resource-guard",
-      "repo": "~/repos/local-resource-guard",
-      "health": "status",
-      "actions": [
-        {
-          "id": "status",
-          "label": "Status",
-          "args": [
-            "status"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "active",
-          "label": "Active runs",
-          "args": [
-            "active"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "check",
-          "label": "Check",
-          "args": [
-            "check"
-          ],
-          "tier": "read"
-        }
-      ]
-    },
-    {
-      "id": "heimdall",
-      "name": "heimdall",
-      "group": "ops",
-      "summary": "Meeting capture, diarised transcription and Claude analysis into Obsidian.",
-      "bin": {
-        "path": "~/repos/heimdall/bin/heimdall"
-      },
-      "repo": "~/repos/heimdall",
-      "health": "doctor",
-      "actions": [
-        {
-          "id": "doctor",
-          "label": "Doctor",
-          "args": [
-            "doctor"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "config",
-          "label": "Show config",
-          "args": [
-            "config",
-            "show"
-          ],
-          "tier": "read"
-        }
-      ],
-      "healthLine": "\\[FAIL\\].*"
-    },
-    {
-      "id": "huginn",
-      "name": "huginn",
-      "group": "ops",
-      "summary": "Data production for COMPANY: contact scraper and brand metadata to SQLite/CSV.",
-      "bin": {
-        "path": "~/.local/bin/node",
-        "prefix": [
-          "~/repos/huginn/dist/ops/cli.js"
-        ]
-      },
-      "repo": "~/repos/huginn",
-      "version": {
-        "args": [
-          "--version"
-        ]
-      },
-      "actions": [
-        {
-          "id": "help",
-          "label": "Commands",
-          "args": [
-            "--help"
-          ],
-          "tier": "read"
-        }
-      ]
-    },
-    {
-      "id": "marketing-os",
-      "name": "marketing-os",
-      "group": "ops",
-      "summary": "Local-first, evidence-grounded marketing workflow orchestrator.",
-      "bin": {
-        "path": "~/repos/marketing-os/bin/marketing-os"
-      },
-      "repo": "~/repos/marketing-os",
-      "actions": [
-        {
-          "id": "help",
-          "label": "Commands",
-          "args": [
-            "--help"
-          ],
-          "tier": "read"
-        },
-        {
-          "id": "runs",
-          "label": "Runs",
-          "args": [
-            "runs",
-            "--help"
-          ],
-          "tier": "read"
-        }
-      ]
-    },
-    {
-      "id": "galdri",
-      "name": "galdri",
-      "group": "ops",
-      "summary": "Venture and content automation workspace.",
-      "bin": {
-        "path": "/opt/homebrew/bin/python3",
-        "prefix": [
-          "~/repos/galdri/scripts/doctor.py"
-        ]
-      },
-      "repo": "~/repos/galdri",
-      "actions": [
-        {
-          "id": "doctor",
-          "label": "Repository doctor",
-          "args": [],
-          "tier": "read"
-        }
-      ]
-    },
-    {
-      "id": "seekter",
-      "name": "seekter",
-      "group": "ops",
-      "summary": "Job-search agent kit (slash-command driven; no standalone CLI).",
-      "repo": "~/repos/seekter",
-      "actions": []
     }
   ]
 }

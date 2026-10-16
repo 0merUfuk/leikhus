@@ -1,9 +1,12 @@
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { createApp } from "./app.ts";
 
 const root = resolve(import.meta.dir, "..");
 const dataDir = process.env.AITD_HOME ?? join(homedir(), ".config", "ai-tools-dashboard");
+// Parent folder for sample workspaces (the sample action needs an existing parent).
+mkdirSync(join(root, ".workspaces"), { recursive: true });
 const port = Number(process.env.PORT ?? 4747);
 
 const app = createApp({

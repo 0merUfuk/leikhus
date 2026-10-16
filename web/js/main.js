@@ -28,9 +28,8 @@ function loginScreen(message = "") {
 function shell() {
   const nav = h("nav", { class: "nav", "aria-label": "Primary" });
   const count = h("span", { class: "count" });
-  const foot = h("div", { class: "side-foot" });
   const main = h("section", { id: "main", tabindex: "-1" });
-  const search = h("button", { class: "search", onclick: openPalette, "aria-label": "Search tools and actions" }, "Search tools & actions", h("kbd", null, "⌘K"));
+  const search = h("button", { class: "search", onclick: openPalette, "aria-label": "Search tools and actions" }, "Search", h("kbd", null, "⌘K"));
   const refresh = h("button", { class: "btn", onclick: async (e) => {
     e.currentTarget.disabled = true;
     try { await load(true); toast("Status refreshed"); } catch (ex) { toast(ex.message, true); }
@@ -40,7 +39,7 @@ function shell() {
   app.replaceChildren(h("div", { class: "shell" },
     h("aside", { class: "side" },
       h("div", { class: "brand" }, h("img", { src: "/assets/mark.svg", alt: "" }), "Leikhus"),
-      nav, foot),
+      nav),
     h("div", { class: "main" }, h("div", { class: "top" }, search, refresh, lock), main)));
   const renderNav = () => {
     const cur = location.hash || "#/";
@@ -48,8 +47,6 @@ function shell() {
     nav.replaceChildren(link("#/", "Overview"), link("#/runs", "Run history"),
       h("div", { class: "label" }, "Tools"),
       ...store.tools.map((t) => link("#/tool/" + t.id, t.name)));
-    const s = store.system;
-    foot.replaceChildren(...(s ? [h("div", null, `${s.host} · ${s.cores} cores`), h("div", null, `load ${s.load.map((x) => x.toFixed(2)).join(" ")}`)] : []));
   };
   subscribe(renderNav); renderNav();
   return { main, renderNav };

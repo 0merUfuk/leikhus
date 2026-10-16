@@ -5,8 +5,8 @@ import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "nod
 const lstatOrNull = (p: string) => { try { return lstatSync(p); } catch { return null; } };
 
 export type Tier = "read" | "write";
-export interface Param { name: string; label: string; type: "text" | "dir" | "newdir"; required?: boolean; placeholder?: string; pattern?: string }
-export interface Action { id: string; label: string; args: string[]; tier: Tier; desc?: string; params?: Param[]; timeoutMs?: number }
+export interface Param { name: string; label: string; type: "text" | "dir" | "newdir"; required?: boolean; placeholder?: string; pattern?: string; default?: string }
+export interface Action { id: string; label: string; args: string[]; tier: Tier; desc?: string; params?: Param[]; timeoutMs?: number; hidden?: boolean }
 export interface BinSpec { path?: string; prefix?: string[] }
 export interface Tool {
   id: string; name: string; group: string; summary: string;

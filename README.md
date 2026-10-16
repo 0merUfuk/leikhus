@@ -31,9 +31,9 @@ Edit `registry/tools.json` (validated at startup). Each tool declares a `bin` (P
 `server/` Bun server (`app.ts` routes + auth, `runner.ts` process lifecycle + history, `probe.ts` status/health, `registry.ts` validation) · `web/` zero-build ES modules · `test/` bun tests.
 Art: `web/assets/aurora.webp` generated with Higgsfield (`gpt_image_2`).
 
-## game-tooling actions
+## What you see
 
-`game-context`: capabilities, example workspace (write), project, history, preview. `game-harness`: capabilities, inspect-registry, validate-evidence. `gisbrain`: stats, capabilities, query by pattern/genre/mechanic, init (write). `bun test` runs example → project → preview through the real server and the installed CLIs (skipped if they are not installed).
+Three tools only: Game Context, Game Harness, Game Intelligence. Pick a **workspace** folder once on the Overview (or create a sample) and every action uses it. Helper actions (capabilities, sample creation) are marked `hidden` in the registry and not listed on tool pages. `bun test` runs sample workspace -> project -> preview through the real server and the installed CLIs.
 
 ## Not deployed on purpose
 

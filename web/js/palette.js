@@ -5,7 +5,7 @@ export function openPalette() {
   if (document.querySelector("dialog.palette")) return;
   const items = store.tools.flatMap((t) => [
     { label: t.name, hint: "tool", href: "#/tool/" + t.id, hay: `${t.name} ${t.summary}` },
-    ...t.actions.map((a) => ({ label: `${t.name} → ${a.label}`, hint: a.tier, href: `#/tool/${t.id}/${a.id}`, hay: `${t.name} ${a.label} ${a.desc ?? ""}` })),
+    ...t.actions.filter((a) => !a.hidden).map((a) => ({ label: `${t.name} → ${a.label}`, hint: a.tier === "write" ? "changes files" : "run", href: `#/tool/${t.id}/${a.id}`, hay: `${t.name} ${a.label} ${a.desc ?? ""}` })),
   ]).concat([{ label: "Overview", hint: "page", href: "#/", hay: "overview home" }, { label: "Run history", hint: "page", href: "#/runs", hay: "runs history" }]);
   let sel = 0, shown = items;
   const list = h("ul", { role: "listbox", id: "pal-list" });
