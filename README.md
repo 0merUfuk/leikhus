@@ -38,3 +38,7 @@ Art: `web/assets/aurora.webp` generated with Higgsfield (`gpt_image_2`).
 ## Not deployed on purpose
 
 Higgsfield websites ship as public Cloudflare Workers, which cannot reach local CLIs and would expose command execution. This runs locally by design.
+
+## Product site
+
+Public showcase (no command execution, waitlist only): https://toolhall.higgsfield.app. Source: `~/repos/toolhall-site`.
