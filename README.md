@@ -16,7 +16,7 @@ Default URL: `http://127.0.0.1:4747` (`PORT` to change). Data: `~/.config/ai-too
 Edit `registry/tools.json` (validated at startup). Each tool declares a `bin` (PATH name or path), an optional `repo`, a `version` probe, a `health` action (must be read-only, no params) and `actions`:
 
 - `tier: "read"` runs immediately; `tier: "write"` always asks for confirmation (and the server refuses without `confirm: true`).
-- `params` are typed (`text`, or `dir` confined to `roots`) and substituted into `args` as single argv elements.
+- `params` are typed and substituted into `args` as single argv elements: `text` (optional `pattern` regex, e.g. to keep values safe inside a JSON request), `dir` (existing directory inside `roots`) or `newdir` (fresh path inside `roots`, never overwrites, parent must be a real directory).
 
 ## Security model
 
@@ -30,6 +30,10 @@ Edit `registry/tools.json` (validated at startup). Each tool declares a `bin` (P
 
 `server/` Bun server (`app.ts` routes + auth, `runner.ts` process lifecycle + history, `probe.ts` status/health, `registry.ts` validation) · `web/` zero-build ES modules · `test/` bun tests.
 Art: `web/assets/aurora.webp` generated with Higgsfield (`gpt_image_2`).
+
+## game-tooling actions
+
+`game-context`: capabilities, example workspace (write), project, history, preview. `game-harness`: capabilities, inspect-registry, validate-evidence. `gisbrain`: stats, capabilities, query by pattern/genre/mechanic, init (write). `bun test` runs example → project → preview through the real server and the installed CLIs (skipped if they are not installed).
 
 ## Not deployed on purpose
 

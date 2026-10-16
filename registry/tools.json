@@ -32,14 +32,93 @@
           "tier": "read"
         },
         {
-          "id": "history",
-          "label": "History",
+          "id": "example",
+          "label": "Create example workspace",
           "args": [
-            "history",
-            "--help"
+            "example",
+            "--workspace-root",
+            "{root}"
+          ],
+          "tier": "write",
+          "desc": "Writes a labeled synthetic workspace at a fresh path",
+          "params": [
+            {
+              "name": "root",
+              "label": "New workspace path",
+              "type": "newdir",
+              "required": true,
+              "placeholder": "~/repos/ai-tools-dashboard/.workspaces/demo"
+            }
+          ]
+        },
+        {
+          "id": "project",
+          "label": "Inspect project",
+          "args": [
+            "project",
+            "--workspace-root",
+            "{root}"
           ],
           "tier": "read",
-          "desc": "History command usage"
+          "desc": "Games, references, profiles, tasks and issues",
+          "params": [
+            {
+              "name": "root",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true,
+              "placeholder": "~/repos/<workspace>"
+            }
+          ]
+        },
+        {
+          "id": "history",
+          "label": "Export history",
+          "args": [
+            "history",
+            "--workspace-root",
+            "{root}"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "root",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true,
+              "placeholder": "~/repos/<workspace>"
+            }
+          ]
+        },
+        {
+          "id": "preview",
+          "label": "Preview generation spec",
+          "args": [
+            "preview",
+            "--workspace-root",
+            "{root}",
+            "--request",
+            "{request}"
+          ],
+          "tier": "read",
+          "desc": "Builds the spec only; never runs generation",
+          "params": [
+            {
+              "name": "root",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true,
+              "placeholder": "~/repos/<workspace>"
+            },
+            {
+              "name": "request",
+              "label": "Request file (workspace-relative)",
+              "type": "text",
+              "required": true,
+              "placeholder": "preview-request.json",
+              "pattern": "^[A-Za-z0-9._/-]+\\.json$"
+            }
+          ]
         }
       ]
     },
@@ -63,6 +142,74 @@
             "capabilities"
           ],
           "tier": "read"
+        },
+        {
+          "id": "inspect-registry",
+          "label": "Inspect registry",
+          "args": [
+            "inspect-registry",
+            "--workspace",
+            "{ws}",
+            "--request",
+            "{\"registry_path\":\"{path}\"}"
+          ],
+          "tier": "read",
+          "desc": "Read-only ownership view of a supervisor registry file",
+          "params": [
+            {
+              "name": "ws",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true,
+              "placeholder": "~/repos/<workspace>"
+            },
+            {
+              "name": "path",
+              "label": "Registry file (workspace-relative)",
+              "type": "text",
+              "required": true,
+              "placeholder": "registry.json",
+              "pattern": "^[A-Za-z0-9._/-]+\\.json$"
+            }
+          ]
+        },
+        {
+          "id": "validate-evidence",
+          "label": "Validate evidence",
+          "args": [
+            "validate-evidence",
+            "--workspace",
+            "{ws}",
+            "--request",
+            "{\"evidence_path\":\"{path}\",\"sha256\":\"{sha}\"}"
+          ],
+          "tier": "read",
+          "desc": "Checks an evidence bundle against an independently supplied SHA-256",
+          "params": [
+            {
+              "name": "ws",
+              "label": "Workspace",
+              "type": "dir",
+              "required": true,
+              "placeholder": "~/repos/<workspace>"
+            },
+            {
+              "name": "path",
+              "label": "Evidence file (workspace-relative)",
+              "type": "text",
+              "required": true,
+              "placeholder": "evidence.json",
+              "pattern": "^[A-Za-z0-9._/-]+\\.json$"
+            },
+            {
+              "name": "sha",
+              "label": "Trusted SHA-256",
+              "type": "text",
+              "required": true,
+              "placeholder": "64 lowercase hex chars",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          ]
         }
       ]
     },
@@ -98,15 +245,6 @@
           "tier": "read"
         },
         {
-          "id": "query",
-          "label": "Query patterns",
-          "args": [
-            "query",
-            "--help"
-          ],
-          "tier": "read"
-        },
-        {
           "id": "init",
           "label": "Initialise database",
           "args": [
@@ -114,6 +252,69 @@
           ],
           "tier": "write",
           "desc": "Creates the local schema and runtime directories"
+        },
+        {
+          "id": "query-pattern",
+          "label": "Query patterns",
+          "args": [
+            "query",
+            "--pattern",
+            "{pattern}",
+            "--limit",
+            "20"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "pattern",
+              "label": "Pattern",
+              "type": "text",
+              "required": true,
+              "placeholder": "e.g. progression"
+            }
+          ]
+        },
+        {
+          "id": "query-genre",
+          "label": "Query by genre",
+          "args": [
+            "query",
+            "--genre",
+            "{genre}",
+            "--limit",
+            "20"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "genre",
+              "label": "Genre",
+              "type": "text",
+              "required": true,
+              "placeholder": "e.g. roguelike"
+            }
+          ]
+        },
+        {
+          "id": "query-mechanic",
+          "label": "Query by mechanic",
+          "args": [
+            "query",
+            "--mechanic",
+            "{mechanic}",
+            "--limit",
+            "20"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "mechanic",
+              "label": "Mechanic",
+              "type": "text",
+              "required": true,
+              "placeholder": "e.g. crafting"
+            }
+          ]
         }
       ],
       "healthLine": "Error:.*"

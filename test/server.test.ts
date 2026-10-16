@@ -1,9 +1,11 @@
 import { describe, expect, test, beforeAll } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../server/app.ts";
-import { loadRegistry } from "../server/registry.ts";
+import { loadRegistry, buildArgs, ParamError, resolveBin } from "../server/registry.ts";
+import { realpathSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
 
 const TOKEN = "test-token-123";
 const dataDir = mkdtempSync(join(tmpdir(), "aitd-"));
@@ -120,5 +122,59 @@ describe("health summaries", () => {
   test("JSON becomes key=value, text takes first meaningful line", () => {
     expect(summarize('{"status":"ok","version":"1","nested":{"a":1}}')).toBe("status=ok · version=1");
     expect(summarize("──────\nGateway: running\nx")).toBe("Gateway: running");
+  });
+});
+
+describe("game-tooling integration (real CLIs)", () => {
+  const reg = loadRegistry(join(import.meta.dir, "../registry/tools.json"));
+  const act = (t: string, a: string) => reg.tools.find((x) => x.id === t)!.actions.find((x) => x.id === a)!;
+  const roots = [realpathSync(tmpdir())];
+  const installed = ["game-context", "game-harness", "gisbrain"].every((id) => resolveBin(reg.tools.find((x) => x.id === id)!));
+  const ws = join(roots[0], `aitd-ws-${process.pid}-${Date.now()}`); // newdir unit checks only; roots here are the tmp dir
+
+  test("newdir only accepts a fresh path inside roots", () => {
+    const a = act("game-context", "example");
+    expect(buildArgs(a, { root: ws }, roots)).toEqual(["example", "--workspace-root", ws]);
+    expect(() => buildArgs(a, { root: roots[0] }, roots)).toThrow(ParamError);               // exists
+    expect(() => buildArgs(a, { root: "/etc/aitd-x" }, roots)).toThrow(ParamError);          // outside roots
+    expect(() => buildArgs(a, { root: join(ws, "a/b") }, roots)).toThrow(ParamError);        // parent missing
+  });
+  test("pattern blocks JSON injection in harness requests", () => {
+    const a = act("game-harness", "inspect-registry");
+    expect(buildArgs(a, { ws: roots[0], path: "reg.json" }, roots)[4]).toBe('{"registry_path":"reg.json"}');
+    expect(() => buildArgs(a, { ws: roots[0], path: 'x","y":"z.json' }, roots)).toThrow(ParamError);
+    expect(() => buildArgs(act("game-harness", "validate-evidence"), { ws: roots[0], path: "e.json", sha: "ABC" }, roots)).toThrow(ParamError);
+  });
+  test.skipIf(!installed)("example -> project -> preview run through the real server and CLIs", async () => {
+    const realApp = createApp({ registryFile: join(import.meta.dir, "../registry/tools.json"), dataDir, webDir: join(import.meta.dir, "../web"), token: TOKEN });
+    const send = (action: string, params: Record<string, string>, confirm = false) =>
+      realApp.fetch(new Request("http://127.0.0.1:4747/api/run", { method: "POST", headers: { ...auth, "content-type": "application/json", origin: "http://127.0.0.1:4747" }, body: JSON.stringify({ tool: "game-context", action, params, confirm }) }));
+    const go = async (action: string, params: Record<string, string>, confirm = false) => {
+      const r = await send(action, params, confirm);
+      expect(r.status).toBe(202);
+      const { id } = await r.json();
+      for (let i = 0; i < 200; i++) {
+        const { run } = await (await realApp.fetch(new Request(`http://127.0.0.1:4747/api/runs/${id}`, { headers: auth }))).json();
+        if (run.status !== "running") return run;
+        await Bun.sleep(50);
+      }
+      throw new Error("timeout");
+    };
+    const base = join(homedir(), "repos/ai-tools-dashboard/.test-workspaces");
+    mkdirSync(base, { recursive: true });
+    const w = join(base, `ws-${process.pid}-${Date.now()}`);
+    try {
+      expect((await send("example", { root: w })).status).toBeGreaterThanOrEqual(400); // write needs confirm
+      expect(existsSync(w)).toBe(false);
+      const ex = await go("example", { root: w }, true);
+      expect(ex.exitCode).toBe(0);
+      expect(ex.output).toContain("synthetic_example_created");
+      const pr = await go("project", { root: w });
+      expect(pr.exitCode).toBe(0);
+      expect(pr.output).toContain("lantern-garden");
+      const pv = await go("preview", { root: w, request: "preview-request.json" });
+      expect(pv.exitCode).toBe(0);
+      expect(pv.output).toContain("lantern prop reference sheet");
+    } finally { rmSync(base, { recursive: true, force: true }); }
   });
 });

@@ -1,9 +1,11 @@
 import { homedir } from "node:os";
-import { join, resolve, sep } from "node:path";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
+import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+
+const lstatOrNull = (p: string) => { try { return lstatSync(p); } catch { return null; } };
 
 export type Tier = "read" | "write";
-export interface Param { name: string; label: string; type: "text" | "dir"; required?: boolean; placeholder?: string }
+export interface Param { name: string; label: string; type: "text" | "dir" | "newdir"; required?: boolean; placeholder?: string; pattern?: string }
 export interface Action { id: string; label: string; args: string[]; tier: Tier; desc?: string; params?: Param[]; timeoutMs?: number }
 export interface BinSpec { path?: string; prefix?: string[] }
 export interface Tool {
@@ -75,15 +77,24 @@ export function buildArgs(a: Action, input: Record<string, unknown>, roots: stri
     const v = typeof raw === "string" ? raw.trim() : "";
     if (!v) { if (p.required) throw new ParamError(`${p.label} is required`); vals[p.name] = ""; continue; }
     if (v.length > 500 || /[\0\r\n]/.test(v)) throw new ParamError(`${p.label} is invalid`);
-    if (p.type === "dir") {
+    if (p.type === "dir" || p.type === "newdir") {
       const abs = resolve(expand(v));
       const ok = roots.map((r) => resolve(expand(r))).some((r) => abs === r || abs.startsWith(r + sep));
       if (!ok) throw new ParamError(`${p.label} must be inside ${roots.join(", ")}`);
-      let isDir = false; try { isDir = statSync(abs).isDirectory(); } catch {}
-      if (!isDir) throw new ParamError(`${p.label} is not a directory`);
+      if (p.type === "dir") {
+        let isDir = false; try { isDir = statSync(abs).isDirectory(); } catch {}
+        if (!isDir) throw new ParamError(`${p.label} is not a directory`);
+      } else {
+        // Fresh path only: never overwrite, parent must exist, no symlinked ancestor.
+        if (existsSync(abs) || lstatOrNull(abs)) throw new ParamError(`${p.label} already exists`);
+        let parent = dirname(abs);
+        let parentOk = false; try { parentOk = statSync(parent).isDirectory() && realpathSync(parent) === parent; } catch {}
+        if (!parentOk) throw new ParamError(`${p.label}: parent must be an existing real directory`);
+      }
       vals[p.name] = abs;
     } else {
       if (v.startsWith("-")) throw new ParamError(`${p.label} must not start with "-"`);
+      if (p.pattern && !new RegExp(p.pattern).test(v)) throw new ParamError(`${p.label} is invalid`);
       vals[p.name] = v;
     }
   }
