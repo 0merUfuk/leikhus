@@ -9,10 +9,16 @@
     "dev": "bun --watch server/index.ts",
     "test": "bun test",
     "typecheck": "bunx tsc --noEmit",
-    "setup": "bash scripts/setup.sh"
+    "setup": "bash scripts/setup.sh",
+    "mcp": "bun server/mcp.ts",
+    "mcp:config": "bun scripts/mcp-config.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "latest"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "zod": "^4.6.7"
   }
 }
