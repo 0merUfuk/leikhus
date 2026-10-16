@@ -44,3 +44,20 @@ export function confirmDialog(title, command) {
     document.body.append(dlg); dlg.showModal();
   });
 }
+
+/** Readable JSON: collapsible tree built from DOM nodes (no innerHTML). */
+export function jsonTree(value, open = true) {
+  const scalar = (v) => h("span", { class: "j-" + (v === null ? "null" : typeof v) }, typeof v === "string" ? v : JSON.stringify(v));
+  const node = (k, v, depth) => {
+    const key = k == null ? null : h("span", { class: "j-key" }, String(k));
+    if (v && typeof v === "object") {
+      const entries = Array.isArray(v) ? v.map((x, i) => [i, x]) : Object.entries(v);
+      if (!entries.length) return h("div", { class: "j-row" }, key, h("span", { class: "j-null" }, Array.isArray(v) ? "none" : "empty"));
+      return h("details", { class: "j-node", open: depth < 2 && open },
+        h("summary", null, key, h("span", { class: "j-count" }, Array.isArray(v) ? `${entries.length} items` : `${entries.length} fields`)),
+        h("div", { class: "j-kids" }, ...entries.map(([kk, vv]) => node(kk, vv, depth + 1))));
+    }
+    return h("div", { class: "j-row" }, key, scalar(v));
+  };
+  return h("div", { class: "j-tree" }, node(null, value, 0));
+}

@@ -181,6 +181,11 @@ describe("game-tooling integration (real CLIs)", () => {
       const pr = await go("project", { root: w });
       expect(pr.exitCode).toBe(0);
       expect(pr.output).toContain("lantern-garden");
+      const sum = await (await realApp.fetch(new Request("http://127.0.0.1:4747/api/workspace?path=" + encodeURIComponent(w), { headers: auth }))).json();
+      expect(sum).toMatchObject({ ok: true, games: 1 });
+      expect(sum.references).toBeGreaterThanOrEqual(1);
+      const bad = await (await realApp.fetch(new Request("http://127.0.0.1:4747/api/workspace?path=" + encodeURIComponent(base), { headers: auth }))).json();
+      expect(bad.ok).toBe(false);
       const pv = await go("preview", { root: w, request: "preview-request.json" });
       expect(pv.exitCode).toBe(0);
       expect(pv.output).toContain("lantern prop reference sheet");

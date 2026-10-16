@@ -79,6 +79,26 @@ export function createApp(opts: Options) {
       });
     }
 
+    if (p === "/api/workspace" && m === "GET") {
+      const tool = reg.tools.find((t) => t.id === "game-context");
+      const action = tool?.actions.find((a) => a.id === "project");
+      if (!tool || !action) return err(404, "Not available");
+      try {
+        // Quiet read-only run: not added to history.
+        const run = runner.start(tool, action, { root: url.searchParams.get("path") ?? "" }, "health");
+        for (let i = 0; i < 200 && run.status === "running"; i++) await Bun.sleep(50);
+        let data: any = null; try { data = JSON.parse(run.output); } catch { /* not JSON */ }
+        const d = data?.data;
+        if (run.status !== "ok" || data?.status !== "ok" || !d || d.configured !== true) return json({ ok: false, message: data?.diagnostics?.[0]?.message ?? "This folder is not a game workspace." });
+        const n = (x: unknown) => (Array.isArray(x) ? x.length : 0);
+        return json({ ok: true, games: n(d.available_games), references: n(d.references), profiles: n(d.profiles), tasks: n(d.tasks), issues: n(d.issues) });
+      } catch (e) {
+        if (e instanceof ParamError) return err(400, e.message);
+        if (e instanceof RunError) return err(e.status, e.message);
+        throw e;
+      }
+    }
+
     if (p === "/api/system" && m === "GET") {
       const runs = runner.runs.filter((r) => r.source === "user");
       const day = Date.now() - 86_400_000;

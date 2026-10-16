@@ -1,4 +1,4 @@
-import { h, dot, toast, confirmDialog } from "../ui.js";
+import { h, dot, toast, confirmDialog, ago, statusState } from "../ui.js";
 import { api } from "../api.js";
 import { store, subscribe, load } from "../store.js";
 import { getWorkspace, setWorkspace, onWorkspace, SAMPLE_PATH } from "../workspace.js";
@@ -27,7 +27,7 @@ function workspaceCard() {
       h("form", { class: "ws-row", onsubmit: (e) => { e.preventDefault(); setWorkspace(input.value); if (input.value.trim()) toast("Workspace saved"); } },
         h("div", { class: "ws-field" }, h("label", { for: "ws-input" }, "Workspace"), input),
         use, ws ? null : sample),
-      ws ? null : h("p", { class: "ws-hint" }, "Pick the folder your game tools work in. No folder yet? Create a sample and look around."));
+      ...(ws ? [] : [h("p", { class: "ws-hint" }, "Pick the folder your game tools work in. No folder yet? Create a sample and look around.")]));
     input.id = "ws-input";
   };
   async function createSample() {
@@ -49,15 +49,42 @@ function workspaceCard() {
   return { box, off: onWorkspace(render) };
 }
 
+function summaryTiles() {
+  const box = h("div", { class: "stats" });
+  const draw = async () => {
+    const path = getWorkspace();
+    if (!path) { box.replaceChildren(); return; }
+    try {
+      const w = await api.workspace(path);
+      const stat = (n, label) => h("div", { class: "stat" }, h("b", null, String(n)), h("span", null, label));
+      box.replaceChildren(...(w.ok ? [stat(w.games, "games"), stat(w.references, "references"), stat(w.tasks, "tasks"), stat(w.issues, w.issues === 1 ? "issue" : "issues")] : [h("p", { class: "ws-hint" }, w.message)]));
+    } catch (e) { box.replaceChildren(h("p", { class: "ws-hint" }, e.message)); }
+  };
+  draw();
+  return { box, off: onWorkspace(draw) };
+}
+
+function recentRuns() {
+  const box = h("section", { class: "group" });
+  api.runs().then(({ runs }) => {
+    if (!runs.length) return;
+    box.replaceChildren(h("h2", null, "Recent runs"),
+      h("div", { class: "panel" }, ...runs.slice(0, 5).map((r) => h("a", { class: "recent", href: "#/runs" },
+        dot(statusState(r.status)), h("span", null, r.label), h("span", { class: "chip" }, r.tool), h("span", { class: "spacer count" }, ago(r.startedAt))))));
+  }).catch(() => {});
+  return box;
+}
+
 export function overview(main) {
   const ws = workspaceCard();
+  const sum = summaryTiles();
   const grid = h("div", { class: "grid" });
   const render = () => { grid.replaceChildren(...store.tools.map(card)); main.dataset.rendered = "1"; };
   main.replaceChildren(
     h("h1", null, "Your game tools, in one place."),
     h("p", { class: "lede" }, "Game Context, Game Harness and Game Intelligence. Pick a workspace once, then run anything."),
-    ws.box, h("section", { class: "group" }, grid));
+    ws.box, sum.box, h("section", { class: "group" }, grid), recentRuns());
   render();
   const off = subscribe(render);
-  return () => { off(); ws.off(); };
+  return () => { off(); ws.off(); sum.off(); };
 }

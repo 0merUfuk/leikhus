@@ -1,4 +1,4 @@
-import { h, dot, toast, confirmDialog, dur, statusState } from "../ui.js";
+import { h, dot, toast, confirmDialog, dur, statusState, jsonTree } from "../ui.js";
 import { api } from "../api.js";
 import { load, toolById, subscribe } from "../store.js";
 import { getWorkspace, isWorkspaceParam } from "../workspace.js";
@@ -13,10 +13,12 @@ export function toolView(main, id, focusAction) {
   const state = h("span", { class: "chip" }, "idle");
   const cancel = h("button", { class: "btn sm", hidden: true, onclick: () => current && api.cancel(current).catch((e) => toast(e.message, true)) }, "Cancel");
   const copy = h("button", { class: "btn sm ghost", onclick: () => navigator.clipboard?.writeText(out.textContent).then(() => toast("Copied")) }, "Copy");
-  const term = h("div", { class: "panel term" }, h("div", { class: "term-bar" }, dot(), cmd, state, cancel, copy), out);
+  const tree = h("div", { class: "term-tree", hidden: true });
+  const view = h("button", { class: "btn sm ghost", hidden: true, onclick: () => { const raw = !out.hidden; out.hidden = raw; tree.hidden = !raw; view.textContent = raw ? "Raw" : "Readable"; } }, "Raw");
+  const term = h("div", { class: "panel term" }, h("div", { class: "term-bar" }, dot(), cmd, state, cancel, view, copy), out, tree);
 
   async function attach(runId) {
-    es?.close(); current = runId; out.textContent = ""; cancel.hidden = false;
+    es?.close(); current = runId; out.textContent = ""; out.hidden = false; tree.hidden = true; tree.replaceChildren(); view.hidden = true; cancel.hidden = false;
     state.textContent = "running"; state.className = "chip";
     const { run } = await api.run(runId);
     cmd.textContent = run.command; cmd.title = run.command;
@@ -31,6 +33,7 @@ export function toolView(main, id, focusAction) {
         state.textContent = `${r.status}${r.exitCode != null ? ` · exit ${r.exitCode}` : ""} · ${dur(r.startedAt, r.endedAt)}`;
         term.querySelector(".dot").className = "dot " + statusState(r.status);
         if (!out.textContent.trim()) out.append("(no output)");
+        try { const data = JSON.parse(out.textContent); if (data && typeof data === "object") { tree.replaceChildren(jsonTree(data)); out.hidden = true; tree.hidden = false; view.hidden = false; view.textContent = "Raw"; } } catch { /* plain text */ }
         if (r.tier === "write") load(true).catch(() => {});
       }
     };
