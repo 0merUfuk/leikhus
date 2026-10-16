@@ -42,7 +42,7 @@ Edit `registry/tools.json` (validated at startup). Each action declares its argu
 
 `bun test` (includes a real run of sample workspace, project and preview through the installed tools) and `bun run typecheck`.
 
-## Docker (optional)
+## Docker (optional, builds locally from this repo)
 
 ```bash
 docker build -t leikhus .
