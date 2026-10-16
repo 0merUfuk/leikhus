@@ -50,6 +50,14 @@ docker run -d -p 8080:8080 -v leikhus-data:/data \
 
 Hosted mode refuses to start without a token of at least 32 characters, only answers for hosts you list, and sets `Secure` cookies behind HTTPS. Data (workspaces, history, knowledge base) lives in `/data`; give it a persistent volume. CI builds and pushes the image to GitHub Container Registry on every push to `master` (private package).
 
-Settings: `PORT`, `LEIKHUS_HOST`, `LEIKHUS_TOKEN`, `LEIKHUS_ALLOWED_HOSTS`, `LEIKHUS_ROOTS`, `LEIKHUS_WORKSPACES`.
+Settings: `PORT`, `LEIKHUS_HOST`, `LEIKHUS_TOKEN`, `LEIKHUS_ALLOWED_HOSTS`, `LEIKHUS_ROOTS`, `LEIKHUS_WORKSPACES`, `LEIKHUS_FORCE_SECURE=1` (always set Secure cookies, for HTTPS proxies that do not send `X-Forwarded-Proto`).
+
+**Free, no plan: Docker + Cloudflare quick tunnel** (runs while your computer is on; the URL changes when the tunnel restarts):
+
+```bash
+docker network create lk
+docker run -d --name leikhus --network lk -v leikhus-data:/data -e LEIKHUS_TOKEN=<64 hex> -e LEIKHUS_FORCE_SECURE=1 -e LEIKHUS_ALLOWED_HOSTS=<tunnel host> leikhus:local
+docker run -d --name leikhus-tunnel --network lk cloudflare/cloudflared tunnel --no-autoupdate --url http://leikhus:8080
+```
 
 **Why not Vercel:** the tools are command line programs that need a persistent disk (file locks, SQLite, reference images). Vercel functions are short-lived and read-only, so this runs on a container host (Railway, Fly.io, any Docker host) instead.

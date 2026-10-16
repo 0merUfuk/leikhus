@@ -54,7 +54,7 @@ export function createApp(opts: Options) {
     const host = (req.headers.get("host") ?? "").toLowerCase();
     return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host) || extraHosts.has(host.replace(/:\d+$/, ""));
   };
-  const secure = (req: Request) => (req.headers.get("x-forwarded-proto") === "https" ? "; Secure" : "");
+  const secure = (req: Request) => (process.env.LEIKHUS_FORCE_SECURE === "1" || req.headers.get("x-forwarded-proto") === "https" ? "; Secure" : "");
   const originOk = (req: Request) => {
     const o = req.headers.get("origin"); if (!o) return req.headers.get("sec-fetch-site") !== "cross-site";
     try { return new URL(o).host === req.headers.get("host"); } catch { return false; }

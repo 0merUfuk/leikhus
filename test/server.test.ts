@@ -211,3 +211,14 @@ describe("hosted mode", () => {
     expect((await ok.json()).samplePath).toContain("sample");
   });
 });
+
+describe("forced secure cookies", () => {
+  test("LEIKHUS_FORCE_SECURE=1 marks the session cookie Secure without a forwarded proto header", async () => {
+    process.env.LEIKHUS_FORCE_SECURE = "1";
+    try {
+      const a = createApp({ registryFile: join(import.meta.dir, "fixture.json"), dataDir: mkdtempSync(join(tmpdir(), "aitd-s-")), webDir: join(import.meta.dir, "../web"), token: "y".repeat(40) });
+      const res = await a.fetch(new Request("http://127.0.0.1:4747/api/login", { method: "POST", headers: { host: "127.0.0.1:4747", "content-type": "application/json", origin: "http://127.0.0.1:4747" }, body: JSON.stringify({ token: "y".repeat(40) }) }));
+      expect(res.headers.get("set-cookie")).toContain("Secure");
+    } finally { delete process.env.LEIKHUS_FORCE_SECURE; }
+  });
+});
