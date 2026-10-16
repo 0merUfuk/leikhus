@@ -35,10 +35,21 @@ Art: `web/assets/aurora.webp` generated with Higgsfield (`gpt_image_2`).
 
 Three tools only: Game Context, Game Harness, Game Intelligence. Pick a **workspace** folder once on the Overview (or create a sample) and every action uses it. Helper actions (capabilities, sample creation) are marked `hidden` in the registry and not listed on tool pages. `bun test` runs sample workspace -> project -> preview through the real server and the installed CLIs.
 
-## Not deployed on purpose
+## Run it
 
-Higgsfield websites ship as public Cloudflare Workers, which cannot reach local CLIs and would expose command execution. This runs locally by design.
+**On your machine (default, loopback only):** `bun install && bun run start`, then open the printed link.
 
-## Product site
+**Hosted (one container, one customer):** the image bundles the dashboard and the three tools.
 
-Public showcase (no command execution, waitlist only): https://toolhall.higgsfield.app. Source: `~/repos/toolhall-site`.
+```bash
+docker run -d -p 8080:8080 -v leikhus-data:/data \
+  -e LEIKHUS_TOKEN=$(openssl rand -hex 32) \
+  -e LEIKHUS_ALLOWED_HOSTS=leikhus.your-domain.com \
+  ghcr.io/0merufuk/leikhus:latest
+```
+
+Hosted mode refuses to start without a token of at least 32 characters, only answers for hosts you list, and sets `Secure` cookies behind HTTPS. Data (workspaces, history, knowledge base) lives in `/data`; give it a persistent volume. CI builds and pushes the image to GitHub Container Registry on every push to `master` (private package).
+
+Settings: `PORT`, `LEIKHUS_HOST`, `LEIKHUS_TOKEN`, `LEIKHUS_ALLOWED_HOSTS`, `LEIKHUS_ROOTS`, `LEIKHUS_WORKSPACES`.
+
+**Why not Vercel:** the tools are command line programs that need a persistent disk (file locks, SQLite, reference images). Vercel functions are short-lived and read-only, so this runs on a container host (Railway, Fly.io, any Docker host) instead.

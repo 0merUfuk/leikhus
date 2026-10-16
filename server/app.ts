@@ -2,11 +2,11 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { join, resolve, sep, extname, basename } from "node:path";
 import { cpus, loadavg, totalmem, freemem, hostname } from "node:os";
-import { loadRegistry, ParamError, type Registry } from "./registry.ts";
+import { HOME, loadRegistry, ParamError, type Registry } from "./registry.ts";
 import { Runner, RunError } from "./runner.ts";
 import { Prober } from "./probe.ts";
 
-export interface Options { registryFile: string; dataDir: string; webDir: string; token?: string }
+export interface Options { registryFile: string; dataDir: string; webDir: string; token?: string; roots?: string[]; workspacesDir?: string; allowedHosts?: string[] }
 const COOKIE = "aitd_session";
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -28,6 +28,9 @@ const safeEq = (a: string, b: string) => timingSafeEqual(sha(a), sha(b));
 
 export function createApp(opts: Options) {
   const reg: Registry = loadRegistry(opts.registryFile);
+  if (opts.roots?.length) reg.roots = opts.roots;
+  const extraHosts = new Set((opts.allowedHosts ?? []).map((h) => h.toLowerCase()));
+  const samplePath = join(opts.workspacesDir ?? join(resolve(opts.webDir, ".."), ".workspaces"), "sample");
   const token = loadToken(opts.dataDir, opts.token);
   const sessionValue = sha("session:" + token).toString("hex");
   const runner = new Runner(reg, opts.dataDir);
@@ -47,7 +50,11 @@ export function createApp(opts: Options) {
   };
 
   /** DNS-rebinding + CSRF guard: only loopback Host names, same-origin for state changes. */
-  const hostOk = (req: Request) => /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(req.headers.get("host") ?? "");
+  const hostOk = (req: Request) => {
+    const host = (req.headers.get("host") ?? "").toLowerCase();
+    return /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(host) || extraHosts.has(host.replace(/:\d+$/, ""));
+  };
+  const secure = (req: Request) => (req.headers.get("x-forwarded-proto") === "https" ? "; Secure" : "");
   const originOk = (req: Request) => {
     const o = req.headers.get("origin"); if (!o) return req.headers.get("sec-fetch-site") !== "cross-site";
     try { return new URL(o).host === req.headers.get("host"); } catch { return false; }
@@ -60,9 +67,9 @@ export function createApp(opts: Options) {
       if (fails.length >= 5) return err(429, "Too many attempts. Wait a minute.");
       const body = await req.json().catch(() => ({} as { token?: string }));
       if (typeof body.token !== "string" || !safeEq(body.token.trim(), token)) { fails.push(now); return err(401, "Invalid token"); }
-      return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=${sessionValue}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000` });
+      return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=${sessionValue}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000${secure(req)}` });
     }
-    if (p === "/api/logout" && m === "POST") return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
+    if (p === "/api/logout" && m === "POST") return json({ ok: true }, 200, { "set-cookie": `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0${secure(req)}` });
     if (!authed(req)) return err(401, "Unauthorized");
 
     if (p === "/api/session" && m === "GET") return json({ ok: true });
@@ -78,6 +85,8 @@ export function createApp(opts: Options) {
         })),
       });
     }
+
+    if (p === "/api/config" && m === "GET") return json({ samplePath: samplePath.replace(HOME, "~") });
 
     if (p === "/api/workspace" && m === "GET") {
       const tool = reg.tools.find((t) => t.id === "game-context");

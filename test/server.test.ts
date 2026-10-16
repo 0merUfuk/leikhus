@@ -192,3 +192,22 @@ describe("game-tooling integration (real CLIs)", () => {
     } finally { rmSync(base, { recursive: true, force: true }); }
   });
 });
+
+describe("hosted mode", () => {
+  const hosted = createApp({ registryFile: join(import.meta.dir, "fixture.json"), dataDir: mkdtempSync(join(tmpdir(), "aitd-h-")), webDir: join(import.meta.dir, "../web"), token: "x".repeat(40), allowedHosts: ["leikhus.example.com"] });
+  const hcall = (host: string, path: string, init: RequestInit & { headers?: Record<string, string> } = {}) =>
+    hosted.fetch(new Request("https://" + host + path, { ...init, headers: { host, ...(init.headers ?? {}) } }));
+  test("only listed public hosts are served; others and loopback tricks are refused", async () => {
+    expect((await hcall("evil.example.com", "/api/session")).status).toBe(403);
+    expect((await hcall("leikhus.example.com", "/api/session")).status).toBe(401);
+  });
+  test("login over https sets a Secure cookie and sessions work", async () => {
+    const res = await hcall("leikhus.example.com", "/api/login", { method: "POST", headers: { "content-type": "application/json", origin: "https://leikhus.example.com", "x-forwarded-proto": "https" }, body: JSON.stringify({ token: "x".repeat(40) }) });
+    expect(res.status).toBe(200);
+    const cookie = res.headers.get("set-cookie")!;
+    expect(cookie).toContain("Secure");
+    expect(cookie).toContain("HttpOnly");
+    const ok = await hcall("leikhus.example.com", "/api/config", { headers: { cookie: cookie.split(";")[0] } });
+    expect((await ok.json()).samplePath).toContain("sample");
+  });
+});

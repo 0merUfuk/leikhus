@@ -1,7 +1,7 @@
 import { h, dot, toast, confirmDialog, ago, statusState } from "../ui.js";
 import { api } from "../api.js";
 import { store, subscribe, load } from "../store.js";
-import { getWorkspace, setWorkspace, onWorkspace, SAMPLE_PATH } from "../workspace.js";
+import { getWorkspace, setWorkspace, onWorkspace } from "../workspace.js";
 
 const notSetUp = (s) => /not initialized/i.test(s.health.line);
 const healthState = (s) => (notSetUp(s) ? "" : s.health.state === "ok" ? "ok" : s.health.state === "fail" ? "fail" : "");
@@ -31,6 +31,7 @@ function workspaceCard() {
     input.id = "ws-input";
   };
   async function createSample() {
+    const { samplePath: SAMPLE_PATH } = await api.config();
     if (!(await confirmDialog("Create a sample workspace", `game-context example --workspace-root ${SAMPLE_PATH}`))) return;
     try {
       const { id } = await api.start("game-context", "example", { root: SAMPLE_PATH }, true);

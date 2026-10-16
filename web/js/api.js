@@ -14,6 +14,7 @@ export const api = {
   tools: (refresh) => req("/api/tools" + (refresh ? "?refresh=1" : "")),
   system: () => req("/api/system"),
   runs: () => req("/api/runs"),
+  config: () => req("/api/config"),
   workspace: (path) => req("/api/workspace?path=" + encodeURIComponent(path)),
   run: (id) => req("/api/runs/" + id),
   start: (tool, action, params, confirm) => post("/api/run", { tool, action, params, confirm }),

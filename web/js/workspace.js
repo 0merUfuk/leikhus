@@ -10,6 +10,5 @@ export function setWorkspace(v) {
   subs.forEach((f) => f());
 }
 export const onWorkspace = (f) => (subs.add(f), () => subs.delete(f));
-export const SAMPLE_PATH = "~/repos/ai-tools-dashboard/.workspaces/sample";
 /** Folder params named root/ws are filled from the workspace instead of asking each time. */
 export const isWorkspaceParam = (p) => p.type === "dir" && (p.name === "root" || p.name === "ws");
