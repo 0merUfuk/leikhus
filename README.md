@@ -2,8 +2,6 @@
 
 **Leikhus** (Old Norse *leikr*, game + *hús*, house: the house of play) is one local control room for three game tools: **Game Context**, **Game Harness** and **Game Intelligence**. Pick a workspace once, then run, watch and replay everything from a simple dashboard. Everything runs on your own machine.
 
-> Private alpha, shared by invitation. Not open source: see `LICENSE`.
-
 ## Quick start
 
 You need [Bun](https://bun.sh) (`brew install oven-sh/bun/bun`) and Python 3.11 or newer (`brew install python@3.13`). Qualified on macOS with Apple silicon.
