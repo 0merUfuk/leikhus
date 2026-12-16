@@ -57,6 +57,14 @@ docker run -d -p 8080:8080 -v leikhus-data:/data -e LEIKHUS_TOKEN=$(openssl rand
 
 Network mode refuses to start without a token of at least 32 characters and only answers for hosts you list (`LEIKHUS_ALLOWED_HOSTS`). Other settings: `PORT`, `LEIKHUS_HOST`, `LEIKHUS_ROOTS`, `LEIKHUS_WORKSPACES`, `LEIKHUS_FORCE_SECURE=1`. Inside a container the tools only see `/data`.
 
+## Relienne bridge
+
+Sync locked decisions (with a reason) from a [Relienne](https://github.com/0merUfuk/relienne) board into a game repo's `.leikhus/relienne-decisions.json` and link them as evidence in `harness-profile.json` using `relienne_topic_map`:
+
+```bash
+bun scripts/sync-relienne.ts <board.json> <repo-dir> [harness-profile.json]
+```
+
 ## Layout
 
 `server/` Bun server (routes + auth, process runner, status probes, registry) · `web/` zero-build ES modules · `registry/` tool definitions · `docker/wheels/` the three tool packages · `scripts/setup.sh` · `brand/` icon · `test/`.
