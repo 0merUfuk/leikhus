@@ -1,6 +1,8 @@
 {
   "roots": [
-    "~/Repositories"
+    "~/Repositories",
+    "~/Documents/Relienne",
+    "~/Documents/Game Canvas"
   ],
   "groups": {
     "game": "Game tools"

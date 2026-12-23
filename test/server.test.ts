@@ -114,6 +114,14 @@ describe("registry validation", () => {
   test("shipped registry is valid and every health action is a read action", () => {
     const reg = loadRegistry(join(import.meta.dir, "../registry/tools.json"));
     expect(reg.tools.map((t) => t.id)).toEqual(["game-context", "game-harness", "gisbrain", "relienne"]);
+    expect(reg.roots).toEqual(["~/Repositories", "~/Documents/Relienne", "~/Documents/Game Canvas"]);
+    const relienne = reg.tools.find((t) => t.id === "relienne")!;
+    const writeActions = relienne.actions.filter((a) => a.tier === "write");
+    expect(writeActions.map((a) => a.id)).toEqual(["suggest-note", "suggest-purpose", "need"]);
+    for (const a of writeActions) {
+      expect(a.args).toContain("--as");
+      expect(a.args.join(" ")).not.toMatch(/--lock|--choose|--owner-said|\bconfirm\b/);
+    }
   });
   test("hidden helper actions and defaults reach the UI; no action needs a typed workspace path", () => {
     const reg = loadRegistry(join(import.meta.dir, "../registry/tools.json"));

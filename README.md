@@ -19,21 +19,21 @@ Update later: `git pull && bun run setup`.
 
 ## What you see
 
-Three tools only. Game Harness knows the whole of game development: 26 concerns (design, art, audio, networking, legal, release, ...), keeps a per-game profile of what evidence you have for each, and tells you what is missing and what only a person can judge (`Coverage`, `Assess a task`, `Starter profile`). It never says anything is approved. A **workspace** folder is chosen once on the Overview and every action uses it. Results are shown as a readable tree (switch to raw any time). Anything that changes files asks for confirmation first. Run history is kept locally.
+Four tools: **Game Context**, **Game Harness**, **Game Intelligence**, and **Relienne** (`canvas`). Game Harness knows the whole of game development: 26 concerns (design, art, audio, networking, legal, release, ...), keeps a per-game profile of what evidence you have for each, and tells you what is missing and what only a person can judge (`Coverage`, `Assess a task`, `Starter profile`). It never says anything is approved. Relienne connects `.gamecanvas` boards so you can check board health, search decisions/visuals/needs, inspect provenance, and read the Purpose tree—while keeping agent notes, suggested approaches, and Needs You questions behind confirmation and `--as <session>`. A **workspace** folder is chosen once on the Overview and every action uses it. Results are shown as a readable tree (switch to raw any time). Anything that changes files asks for confirmation first. Run history is kept locally.
 
 Game Intelligence needs a one-time **Set up knowledge base** (creates a local database). Its analysis and prediction commands use your own model key; the dashboard only exposes read-only queries.
 
 ## Use it from Claude and Codex (MCP)
 
-Leikhus also runs as an MCP server, so agents can use the three tools directly: inspect a project, preview a generation spec, validate evidence, query knowledge. Switch it on and off with one command: `leikhus-mcp on [workspace-folder]`, `leikhus-mcp off`, `leikhus-mcp status` (after `ln -s "$PWD/scripts/leikhus-mcp" ~/.local/bin/leikhus-mcp`, or `bun run mcp:on` / `mcp:off`). It registers or removes the server in Claude Code and enables or disables it in Codex; new sessions pick the change up. It is off by default. For other clients, `bun run mcp:config [workspace-folder]` prints the setup lines.
+Leikhus also runs as an MCP server, so agents can use all four tools directly: inspect a project, preview a generation spec, validate evidence, query knowledge, and read/check Relienne `.gamecanvas` boards. Switch it on and off with one command: `leikhus-mcp on [workspace-folder]`, `leikhus-mcp off`, `leikhus-mcp status` (after `ln -s "$PWD/scripts/leikhus-mcp" ~/.local/bin/leikhus-mcp`, or `bun run mcp:on` / `mcp:off`). It registers or removes the server in Claude Code and enables or disables it in Codex; new sessions pick the change up. It is off by default. For other clients, `bun run mcp:config [workspace-folder]` prints the setup lines.
 
-Agents get read-only tools by default. Folders must stay inside the allowed roots (`LEIKHUS_ROOTS`), and arguments are validated, never passed through a shell. Set `LEIKHUS_MCP_WRITE=1` to also expose the actions that change files (sample workspace, knowledge base setup).
+Agents get read-only tools by default. Folders must stay inside the allowed roots (`LEIKHUS_ROOTS`), and arguments are validated, never passed through a shell. Set `LEIKHUS_MCP_WRITE=1` to also expose the actions that change files (sample workspace, knowledge base setup, and Relienne `--as <session>` notes, candidate purpose suggestions, and Needs You questions). Relienne MCP integration lives strictly in Leikhus—`Relienne.app` itself stays free of any bundled MCP server or telemetry, and no lock/choose/owner-confirm action is exposed.
 
 ## Safety
 
 - Listens on `127.0.0.1` only. Token login, HttpOnly cookie, same-origin checks, rate-limited login.
 - No shell: the browser can only start actions defined in `registry/tools.json`; arguments are validated and passed as separate arguments.
-- Folders must be inside your allowed roots (default `~/Repositories`, plus Leikhus's own sample folder). Change with `LEIKHUS_ROOTS=/path/a,/path/b bun run start`.
+- Folders must be inside your allowed roots (default `~/Repositories`, `~/Documents/Relienne`, `~/Documents/Game Canvas`, plus Leikhus's own sample folder). Change with `LEIKHUS_ROOTS=/path/a,/path/b bun run start`.
 - 60 second timeout and 256 KB output cap per run.
 
 Data lives in `~/.config/leikhus` (token, history, knowledge base). Delete the folder to reset.
