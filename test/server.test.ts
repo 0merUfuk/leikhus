@@ -83,8 +83,8 @@ describe("running actions", () => {
     expect((await post("/api/run", { tool: "echoer", action: "say", params: {} })).status).toBe(400);
     expect((await post("/api/run", { tool: "echoer", action: "say", params: { msg: "--flag" } })).status).toBe(400);
     expect((await post("/api/run", { tool: "echoer", action: "dir", params: { d: "/etc" } })).status).toBe(400);
-    expect((await post("/api/run", { tool: "echoer", action: "dir", params: { d: "~/repos/../.." } })).status).toBe(400);
-    expect((await post("/api/run", { tool: "echoer", action: "dir", params: { d: "~/repos" } })).status).toBe(202);
+    expect((await post("/api/run", { tool: "echoer", action: "dir", params: { d: "~/Repositories/../.." } })).status).toBe(400);
+    expect((await post("/api/run", { tool: "echoer", action: "dir", params: { d: "~/Repositories" } })).status).toBe(202);
   });
   test("unknown / uninstalled", async () => {
     expect((await post("/api/run", { tool: "nope", action: "x" })).status).toBe(404);
@@ -113,7 +113,7 @@ describe("running actions", () => {
 describe("registry validation", () => {
   test("shipped registry is valid and every health action is a read action", () => {
     const reg = loadRegistry(join(import.meta.dir, "../registry/tools.json"));
-    expect(reg.tools.map((t) => t.id)).toEqual(["game-context", "game-harness", "gisbrain"]);
+    expect(reg.tools.map((t) => t.id)).toEqual(["game-context", "game-harness", "gisbrain", "relienne"]);
   });
   test("hidden helper actions and defaults reach the UI; no action needs a typed workspace path", () => {
     const reg = loadRegistry(join(import.meta.dir, "../registry/tools.json"));
@@ -201,7 +201,7 @@ describe("game-tooling integration (real CLIs)", () => {
       }
       throw new Error("timeout");
     };
-    const base = join(homedir(), "repos/leikhus/.test-workspaces");
+    const base = join(homedir(), "Repositories/leikhus/.test-workspaces");
     mkdirSync(base, { recursive: true });
     const w = join(base, `ws-${process.pid}-${Date.now()}`);
     try {

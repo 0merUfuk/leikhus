@@ -1,5 +1,5 @@
 {
-  "roots": ["~/repos"],
+  "roots": ["~/Repositories"],
   "groups": { "t": "Test" },
   "tools": [
     {

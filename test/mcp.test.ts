@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -8,8 +8,11 @@ import { resolveBin, loadRegistry } from "../server/registry.ts";
 
 const reg = loadRegistry(join(import.meta.dir, "../registry/tools.json"));
 const installed = reg.tools.every((t) => resolveBin(t));
-const base = join(homedir(), "repos/leikhus/.test-workspaces");
+const base = join(homedir(), "Repositories/leikhus/.test-workspaces");
 const ws = join(base, `mcp-${process.pid}`);
+const boardSrc = join(homedir(), "Documents", "Game Canvas", "Skyscraper Cleaners.gamecanvas");
+const board = join(base, `board-${process.pid}.gamecanvas`);
+const hasBoard = existsSync(boardSrc);
 
 async function connect(extra: Record<string, string> = {}) {
   const transport = new StdioClientTransport({
@@ -28,15 +31,28 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     mkdirSync(base, { recursive: true });
     const ex = Bun.spawnSync([resolveBin(reg.tools[0])![0], "example", "--workspace-root", ws]);
     expect(ex.exitCode).toBe(0);
+    if (hasBoard) cpSync(boardSrc, board, { recursive: true });
   });
   afterAll(() => rmSync(base, { recursive: true, force: true }));
 
   test("lists read tools only by default", async () => {
     const c = await connect();
     const names = (await c.listTools()).tools.map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(["game_context_project", "game_context_preview", "game_harness_capabilities", "gisbrain_stats"]));
+    expect(names).toEqual(expect.arrayContaining([
+      "game_context_project",
+      "game_context_preview",
+      "game_harness_capabilities",
+      "gisbrain_stats",
+      "relienne_check",
+      "relienne_find",
+      "relienne_get",
+      "relienne_purposes",
+    ]));
     expect(names).not.toContain("game_context_example");
     expect(names).not.toContain("gisbrain_init");
+    expect(names).not.toContain("relienne_suggest_note");
+    expect(names).not.toContain("relienne_suggest_purpose");
+    expect(names).not.toContain("relienne_need");
     await c.close();
   });
 
@@ -81,6 +97,58 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     const c = await connect({ LEIKHUS_MCP_WRITE: "1" });
     const names = (await c.listTools()).tools.map((t) => t.name);
     expect(names).toContain("gisbrain_init");
+    expect(names).toEqual(expect.arrayContaining(["relienne_suggest_note", "relienne_suggest_purpose", "relienne_need"]));
     await c.close();
+  });
+
+  test.skipIf(!hasBoard)("relienne canvas read actions work and session writes stay behind LEIKHUS_MCP_WRITE=1", async () => {
+    const ro = await connect();
+    const check = await ro.callTool({ name: "relienne_check", arguments: { board } });
+    expect(check.isError).toBeFalsy();
+    expect(JSON.parse(text(check)).problems).toEqual([]);
+
+    const found = await ro.callTool({ name: "relienne_find", arguments: { board } });
+    expect(found.isError).toBeFalsy();
+    const items = JSON.parse(text(found)).items as { id: string }[];
+    expect(items.length).toBeGreaterThan(0);
+
+    const got = await ro.callTool({ name: "relienne_get", arguments: { board, id: items[0].id } });
+    expect(got.isError).toBeFalsy();
+    expect(JSON.parse(text(got)).item.id).toBe(items[0].id);
+
+    const purposes = await ro.callTool({ name: "relienne_purposes", arguments: { board } });
+    expect(purposes.isError).toBeFalsy();
+    expect(Array.isArray(JSON.parse(text(purposes)).approaches)).toBe(true);
+
+    const blocked = await ro.callTool({ name: "relienne_check", arguments: { board: "/etc" } });
+    expect(blocked.isError).toBe(true);
+    await ro.close();
+
+    const rw = await connect({ LEIKHUS_MCP_WRITE: "1" });
+    const note = await rw.callTool({
+      name: "relienne_suggest_note",
+      arguments: { board, session: "mcp-test", text: "Smoke test note from leikhus-mcp", topic: "general" },
+    });
+    expect(note.isError).toBeFalsy();
+    expect(JSON.parse(text(note)).item.type).toBe("note");
+
+    const need = await rw.callTool({
+      name: "relienne_need",
+      arguments: { board, session: "mcp-test", title: "Test lighting direction", text: "Warm dusk or crisp noon?" },
+    });
+    expect(need.isError).toBeFalsy();
+    expect(JSON.parse(text(need)).item.askedBy).toBe("mcp-test");
+
+    const purpose = await rw.callTool({
+      name: "relienne_suggest_purpose",
+      arguments: { board, session: "mcp-test", title: "Dusk contrast pass", job: "feel" },
+    });
+    expect(purpose.isError).toBeFalsy();
+    expect(JSON.parse(text(purpose)).purpose.decision.status).toBe("candidate");
+
+    const after = await rw.callTool({ name: "relienne_check", arguments: { board } });
+    expect(after.isError).toBeFalsy();
+    expect(JSON.parse(text(after)).problems).toEqual([]);
+    await rw.close();
   });
 });

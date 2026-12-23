@@ -17,7 +17,7 @@ function card(t) {
 
 function workspaceCard() {
   const box = h("section", { class: "panel ws" });
-  const input = h("input", { type: "text", "aria-label": "Workspace folder", placeholder: "~/repos/my-game-workspace", autocomplete: "off", spellcheck: false });
+  const input = h("input", { type: "text", "aria-label": "Workspace folder", placeholder: "~/Repositories/my-game-workspace", autocomplete: "off", spellcheck: false });
   const render = () => {
     const ws = getWorkspace();
     input.value = ws;

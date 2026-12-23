@@ -1,6 +1,6 @@
 {
   "roots": [
-    "~/repos"
+    "~/Repositories"
   ],
   "groups": {
     "game": "Game tools"
@@ -428,6 +428,265 @@
         }
       ],
       "healthLine": "Error:.*"
+    },
+    {
+      "id": "relienne",
+      "name": "Relienne",
+      "group": "game",
+      "summary": "Game canvas board for locked decisions, visual references, rounds, purposes and Needs You questions. Agent writes are always suggestions or needs under --as.",
+      "bin": "canvas",
+      "health": "schema",
+      "actions": [
+        {
+          "id": "schema",
+          "label": "Schema",
+          "args": [
+            "schema",
+            "--json"
+          ],
+          "tier": "read",
+          "hidden": true
+        },
+        {
+          "id": "check",
+          "label": "Check board",
+          "desc": "Validates board health and reports open problems",
+          "args": [
+            "check",
+            "--file",
+            "{board}",
+            "--json"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "board",
+              "label": "Board (.gamecanvas)",
+              "type": "dir",
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "find",
+          "label": "Find items",
+          "desc": "Searches decisions, art, notes, iterations and needs on the board",
+          "args": [
+            "find",
+            "--file",
+            "{board}",
+            "--text",
+            "{text}",
+            "--limit",
+            "50",
+            "--json"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "board",
+              "label": "Board (.gamecanvas)",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "text",
+              "label": "Search text",
+              "type": "text",
+              "required": false,
+              "placeholder": "optional filter"
+            }
+          ]
+        },
+        {
+          "id": "get",
+          "label": "Get item",
+          "desc": "Inspects one item, its provenance and connected items",
+          "args": [
+            "get",
+            "{id}",
+            "--file",
+            "{board}",
+            "--json"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "board",
+              "label": "Board (.gamecanvas)",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "id",
+              "label": "Item ID",
+              "type": "text",
+              "required": true,
+              "pattern": "^[A-Za-z0-9._-]{1,120}$"
+            }
+          ]
+        },
+        {
+          "id": "purposes",
+          "label": "Purposes",
+          "desc": "Inspects the Purpose tree and unsorted visuals",
+          "args": [
+            "purpose",
+            "--file",
+            "{board}",
+            "--json"
+          ],
+          "tier": "read",
+          "params": [
+            {
+              "name": "board",
+              "label": "Board (.gamecanvas)",
+              "type": "dir",
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "suggest-note",
+          "label": "Add session note",
+          "desc": "Adds a note attributed to your session. Never locks or decides.",
+          "args": [
+            "add",
+            "note",
+            "{text}",
+            "--topic",
+            "{topic}",
+            "--as",
+            "{session}",
+            "--file",
+            "{board}",
+            "--json"
+          ],
+          "tier": "write",
+          "params": [
+            {
+              "name": "board",
+              "label": "Board (.gamecanvas)",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "session",
+              "label": "Session name",
+              "type": "text",
+              "required": true,
+              "default": "leikhus-mcp",
+              "pattern": "^[A-Za-z0-9._-]{1,64}$"
+            },
+            {
+              "name": "text",
+              "label": "Note text",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "topic",
+              "label": "Topic",
+              "type": "text",
+              "required": false,
+              "default": "general",
+              "pattern": "^[A-Za-z0-9._/-]{1,64}$"
+            }
+          ]
+        },
+        {
+          "id": "suggest-purpose",
+          "label": "Suggest purpose approach",
+          "desc": "Adds a candidate approach under a job for the owner to confirm.",
+          "args": [
+            "purpose",
+            "add",
+            "{title}",
+            "--job",
+            "{job}",
+            "--as",
+            "{session}",
+            "--file",
+            "{board}",
+            "--json"
+          ],
+          "tier": "write",
+          "params": [
+            {
+              "name": "board",
+              "label": "Board (.gamecanvas)",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "session",
+              "label": "Session name",
+              "type": "text",
+              "required": true,
+              "default": "leikhus-mcp",
+              "pattern": "^[A-Za-z0-9._-]{1,64}$"
+            },
+            {
+              "name": "title",
+              "label": "Approach title",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "job",
+              "label": "Job",
+              "type": "text",
+              "required": true,
+              "pattern": "^[A-Za-z0-9._-]{1,64}$"
+            }
+          ]
+        },
+        {
+          "id": "need",
+          "label": "Ask owner (Need)",
+          "desc": "Adds a Needs You question attributed to your session.",
+          "args": [
+            "need",
+            "{title}",
+            "--text",
+            "{text}",
+            "--as",
+            "{session}",
+            "--file",
+            "{board}",
+            "--json"
+          ],
+          "tier": "write",
+          "params": [
+            {
+              "name": "board",
+              "label": "Board (.gamecanvas)",
+              "type": "dir",
+              "required": true
+            },
+            {
+              "name": "session",
+              "label": "Session name",
+              "type": "text",
+              "required": true,
+              "default": "leikhus-mcp",
+              "pattern": "^[A-Za-z0-9._-]{1,64}$"
+            },
+            {
+              "name": "title",
+              "label": "Question title",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "text",
+              "label": "Details",
+              "type": "text",
+              "required": false
+            }
+          ]
+        }
+      ]
     }
   ]
 }

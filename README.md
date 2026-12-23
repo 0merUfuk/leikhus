@@ -1,6 +1,6 @@
 # Leikhus
 
-**Leikhus** (Old Norse *leikr*, game + *hús*, house: the house of play) is one local control room for three game tools: **Game Context**, **Game Harness** and **Game Intelligence**. Pick a workspace once, then run, watch and replay everything from a simple dashboard. Everything runs on your own machine.
+**Leikhus** (Old Norse *leikr*, game + *hús*, house: the house of play) is one local control room for four game tools: **Game Context**, **Game Harness**, **Game Intelligence** and **Relienne** (`canvas`). Pick a workspace once, then run, watch and replay everything from a simple dashboard. Everything runs on your own machine.
 
 ## Quick start
 
@@ -33,7 +33,7 @@ Agents get read-only tools by default. Folders must stay inside the allowed root
 
 - Listens on `127.0.0.1` only. Token login, HttpOnly cookie, same-origin checks, rate-limited login.
 - No shell: the browser can only start actions defined in `registry/tools.json`; arguments are validated and passed as separate arguments.
-- Folders must be inside your allowed roots (default `~/repos`, plus Leikhus's own sample folder). Change with `LEIKHUS_ROOTS=/path/a,/path/b bun run start`.
+- Folders must be inside your allowed roots (default `~/Repositories`, plus Leikhus's own sample folder). Change with `LEIKHUS_ROOTS=/path/a,/path/b bun run start`.
 - 60 second timeout and 256 KB output cap per run.
 
 Data lives in `~/.config/leikhus` (token, history, knowledge base). Delete the folder to reset.
