@@ -1,8 +1,9 @@
 {
   "name": "leikhus",
   "displayName": "Leikhus",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Local game development control room: Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) boards.",
+  "mcpServers": "./.plugin-mcp.json",
   "author": {
     "name": "Omer Ufuk",
     "url": "https://github.com/0merUfuk"

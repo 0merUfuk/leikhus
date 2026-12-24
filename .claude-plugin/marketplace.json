@@ -6,7 +6,7 @@
     "url": "https://github.com/0merUfuk"
   },
   "description": "Leikhus game development toolkit plugin for Claude Code.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "plugins": [
     {
       "name": "leikhus",

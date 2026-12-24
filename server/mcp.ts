@@ -210,7 +210,7 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
-const server = new McpServer({ name: "leikhus", version: "0.2.0" });
+const server = new McpServer({ name: "leikhus", version: "0.2.1" });
 
 const resolvedTools: Array<{ id: string; installed: boolean; bin: string | null; filteredOut: boolean }> = [];
 for (const tool of reg.tools) {
@@ -270,7 +270,7 @@ server.registerTool(
   async () => {
     const missing = resolvedTools.filter((t) => !t.filteredOut && !t.installed).map((t) => t.id);
     const report = {
-      version: "0.2.0",
+      version: "0.2.1",
       mode: allowWrite ? "read+write" : "read-only",
       toolFilter: process.env.LEIKHUS_MCP_TOOLS || "all",
       defaultWorkspace: defaultWorkspace || null,

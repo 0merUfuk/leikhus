@@ -190,7 +190,7 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     const claudeMarket = readJson(".claude-plugin/marketplace.json");
     const codexPlugin = readJson(".codex-plugin/plugin.json");
     const codexMarket = readJson(".agents/plugins/marketplace.json");
-    const mcpJson = readJson(".mcp.json");
+    const mcpJson = readJson(".plugin-mcp.json");
     expect(claudePlugin.version).toBe(pkg.version);
     expect(claudeMarket.version).toBe(pkg.version);
     expect(codexPlugin.version).toBe(pkg.version);
