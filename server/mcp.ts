@@ -1,15 +1,26 @@
 #!/usr/bin/env bun
 /**
- * Leikhus MCP server (stdio). Lets Claude, Codex or any MCP client use Game Context,
- * Game Harness and Game Intelligence through the same registry the dashboard uses.
+ * Leikhus MCP server (stdio). Exposes Game Context, Game Harness, Game Intelligence
+ * and Relienne (canvas) through the same registry the dashboard uses.
  *
- * Safe by default: only read actions are exposed, folders must stay inside the allowed
- * roots, arguments are validated and passed as separate arguments (no shell).
+ * Designed for low context usage and safe local performance:
+ * - Read-only and non-hidden actions by default; optional tool filtering via LEIKHUS_MCP_TOOLS.
+ * - Compact JSON responses and configurable output budget (LEIKHUS_MCP_MAX_CHARS).
+ * - Short TTL cache for idempotent read calls (invalidated on any write) and bounded concurrency.
+ * - Strict root validation, no shell execution, graceful SIGTERM -> SIGKILL timeout.
  *
- * Env: LEIKHUS_WORKSPACE (default workspace folder), LEIKHUS_ROOTS (allowed folders, comma list),
- *      LEIKHUS_MCP_WRITE=1 (also expose actions that change files), LEIKHUS_HOME (data folder).
+ * Env:
+ *   LEIKHUS_WORKSPACE      default workspace folder for dir params named root/ws
+ *   LEIKHUS_ROOTS          allowed folders (comma list; overrides registry roots)
+ *   LEIKHUS_MCP_TOOLS      comma list of tool ids or presets (core, canvas, all)
+ *   LEIKHUS_MCP_WRITE=1    also expose write-tier actions (never lock/choose/owner-confirm)
+ *   LEIKHUS_MCP_INCLUDE_HIDDEN=1  also expose hidden health-probe actions
+ *   LEIKHUS_MCP_MAX_CHARS  response truncation limit in chars (default 64000, max 262144)
+ *   LEIKHUS_MCP_CACHE_MS   read-call cache TTL in ms (default 15000; 0 disables)
+ *   LEIKHUS_MCP_CONCURRENCY max concurrent CLI subprocesses (default 4)
+ *   LEIKHUS_HOME           data folder (default ~/.config/leikhus)
  */
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -19,15 +30,52 @@ import { ParamError, buildArgs, expand, loadRegistry, resolveBin, type Action, t
 
 const root = resolve(import.meta.dir, "..");
 const TIMEOUT_MS = 60_000;
-const MAX_OUT = 256 * 1024;
+const KILL_GRACE_MS = 2_000;
+const HARD_CAP_BYTES = 256 * 1024;
+const MAX_CACHE_ENTRIES = 64;
 
 const list = (v?: string) => (v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const intEnv = (name: string, fallback: number, min: number, max: number) => {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.trunc(n))) : fallback;
+};
+
 const allowWrite = process.env.LEIKHUS_MCP_WRITE === "1";
+const includeHidden = process.env.LEIKHUS_MCP_INCLUDE_HIDDEN === "1";
+const maxChars = intEnv("LEIKHUS_MCP_MAX_CHARS", 64_000, 1_000, HARD_CAP_BYTES);
+const cacheTtlMs = intEnv("LEIKHUS_MCP_CACHE_MS", 15_000, 0, 300_000);
+const maxConcurrency = intEnv("LEIKHUS_MCP_CONCURRENCY", 4, 1, 16);
 const defaultWorkspace = process.env.LEIKHUS_WORKSPACE ? resolve(expand(process.env.LEIKHUS_WORKSPACE)) : "";
 const dataDir = process.env.LEIKHUS_HOME ?? process.env.AITD_HOME ?? join(homedir(), ".config", "leikhus");
 
+const TOOL_PRESETS: Record<string, string[]> = {
+  core: ["game-context", "game-harness", "gisbrain"],
+  canvas: ["relienne"],
+  all: [],
+};
+
+function parseToolFilter(raw?: string): Set<string> | null {
+  const items = list(raw).map((s) => s.toLowerCase());
+  if (!items.length || items.includes("all")) return null;
+  const out = new Set<string>();
+  for (const item of items) {
+    const preset = TOOL_PRESETS[item];
+    if (preset?.length) for (const id of preset) out.add(id);
+    else out.add(item);
+  }
+  return out;
+}
+
+const toolFilter = parseToolFilter(process.env.LEIKHUS_MCP_TOOLS);
 const reg = loadRegistry(process.env.LEIKHUS_REGISTRY ?? join(root, "registry", "tools.json"));
-const roots = [...new Set([...(list(process.env.LEIKHUS_ROOTS).length ? list(process.env.LEIKHUS_ROOTS) : reg.roots), join(root, ".workspaces"), ...(defaultWorkspace ? [defaultWorkspace] : [])])];
+const roots = [...new Set([
+  ...(list(process.env.LEIKHUS_ROOTS).length ? list(process.env.LEIKHUS_ROOTS) : reg.roots),
+  join(root, ".workspaces"),
+  ...(defaultWorkspace ? [defaultWorkspace] : []),
+])];
+
 const toolEnv = {
   GIS_DATA_DIR: process.env.GIS_DATA_DIR ?? join(dataDir, "gis"),
   GIS_DB_PATH: process.env.GIS_DB_PATH ?? join(dataDir, "gis", "gisbrain.db"),
@@ -35,37 +83,155 @@ const toolEnv = {
 };
 
 const isWorkspaceParam = (p: Param) => p.type === "dir" && (p.name === "root" || p.name === "ws");
-const name = (t: Tool, a: Action) => `${t.id}_${a.id}`.replace(/[^a-zA-Z0-9]+/g, "_");
+const toolName = (t: Tool, a: Action) => `${t.id}_${a.id}`.replace(/[^a-zA-Z0-9]+/g, "_");
 
-function run(exe: string, argv: string[]): Promise<{ code: number | null; out: string }> {
-  return new Promise((done) => {
-    let out = ""; let truncated = false;
-    const child = spawn(exe, argv, { cwd: homedir(), env: { ...process.env, ...toolEnv, NO_COLOR: "1", TERM: "dumb", CI: "1" }, stdio: ["ignore", "pipe", "pipe"] });
-    const timer = setTimeout(() => { out += "\n(timed out)"; child.kill("SIGKILL"); }, TIMEOUT_MS);
-    const take = (b: Buffer) => { if (truncated) return; out += b.toString("utf8"); if (out.length > MAX_OUT) { out = out.slice(0, MAX_OUT) + "\n(output truncated)"; truncated = true; } };
-    child.stdout.on("data", take); child.stderr.on("data", take);
-    child.on("error", (e) => { clearTimeout(timer); done({ code: null, out: `failed to start: ${e.message}` }); });
-    child.on("close", (code) => { clearTimeout(timer); done({ code, out }); });
+function compactOutput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "(no output)";
+  let out = trimmed;
+  if (out[0] === "{" || out[0] === "[") {
+    try {
+      out = JSON.stringify(JSON.parse(out));
+    } catch {
+      // Keep original text if stdout contains trailing logs or non-JSON content.
+    }
+  }
+  if (out.length > maxChars) {
+    return `${out.slice(0, maxChars)}\n...(truncated at ${maxChars} chars; narrow query/limit or set LEIKHUS_MCP_MAX_CHARS)`;
+  }
+  return out;
+}
+
+function buildDescription(t: Tool, a: Action): string {
+  const parts = [a.desc ?? `${t.name}: ${a.label}`];
+  if (a.tier === "write") parts.push("[write]");
+  return parts.join(" ");
+}
+
+// Bounded concurrency so parallel MCP calls cannot fork-bomb Python/Swift CLIs.
+let activeCount = 0;
+const waiters: Array<() => void> = [];
+const activeChildren = new Set<ChildProcess>();
+
+function acquire(): Promise<void> {
+  if (activeCount < maxConcurrency) {
+    activeCount++;
+    return Promise.resolve();
+  }
+  return new Promise((done) => waiters.push(() => { activeCount++; done(); }));
+}
+
+function release(): void {
+  activeCount--;
+  const next = waiters.shift();
+  if (next) next();
+}
+
+// Small LRU TTL cache for successful read calls; cleared whenever a write runs.
+const cache = new Map<string, { expires: number; out: string }>();
+
+function cacheGet(key: string): string | null {
+  if (cacheTtlMs <= 0) return null;
+  const hit = cache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expires) { cache.delete(key); return null; }
+  cache.delete(key);
+  cache.set(key, hit); // refresh LRU order
+  return hit.out;
+}
+
+function cacheSet(key: string, out: string): void {
+  if (cacheTtlMs <= 0) return;
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, { expires: Date.now() + cacheTtlMs, out });
+}
+
+async function run(exe: string, argv: string[], tier: Action["tier"]): Promise<{ code: number | null; out: string }> {
+  const key = JSON.stringify([exe, argv]);
+  if (tier === "read") {
+    const cached = cacheGet(key);
+    if (cached !== null) return { code: 0, out: cached };
+  } else {
+    cache.clear();
+  }
+
+  await acquire();
+  try {
+    const res = await new Promise<{ code: number | null; out: string }>((done) => {
+      let out = "";
+      let truncated = false;
+      let killTimer: ReturnType<typeof setTimeout> | undefined;
+      const child = spawn(exe, argv, {
+        cwd: homedir(),
+        env: { ...process.env, ...toolEnv, NO_COLOR: "1", TERM: "dumb", CI: "1" },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      activeChildren.add(child);
+      const timer = setTimeout(() => {
+        out += "\n(timed out)";
+        child.kill("SIGTERM");
+        killTimer = setTimeout(() => { try { child.kill("SIGKILL"); } catch {} }, KILL_GRACE_MS);
+      }, TIMEOUT_MS);
+      const finish = (code: number | null, text: string) => {
+        clearTimeout(timer);
+        if (killTimer) clearTimeout(killTimer);
+        activeChildren.delete(child);
+        done({ code, out: text });
+      };
+      const take = (b: Buffer) => {
+        if (truncated) return;
+        out += b.toString("utf8");
+        if (out.length > HARD_CAP_BYTES) {
+          out = out.slice(0, HARD_CAP_BYTES) + "\n(output truncated)";
+          truncated = true;
+        }
+      };
+      child.stdout.on("data", take);
+      child.stderr.on("data", take);
+      child.on("error", (e) => finish(null, `failed to start: ${e.message}`));
+      child.on("close", (code) => finish(code, out));
+    });
+
+    const formatted = compactOutput(res.out);
+    if (tier === "read" && res.code === 0) cacheSet(key, formatted);
+    return { code: res.code, out: formatted };
+  } finally {
+    release();
+  }
+}
+
+for (const sig of ["SIGINT", "SIGTERM"] as const) {
+  process.on(sig, () => {
+    for (const child of activeChildren) { try { child.kill("SIGTERM"); } catch {} }
+    process.exit(0);
   });
 }
 
-const server = new McpServer({ name: "leikhus", version: "0.1.0" });
+const server = new McpServer({ name: "leikhus", version: "0.2.0" });
 
 for (const tool of reg.tools) {
+  if (toolFilter && !toolFilter.has(tool.id.toLowerCase())) continue;
   const bin = resolveBin(tool);
-  if (!bin) continue; // not installed: do not advertise
+  if (!bin) continue;
   for (const action of tool.actions) {
+    if (action.hidden && !includeHidden) continue;
     if (action.tier === "write" && !allowWrite) continue;
     const shape: Record<string, z.ZodTypeAny> = {};
     for (const p of action.params ?? []) {
-      const base = z.string().describe(isWorkspaceParam(p) ? `${p.label}. Optional: defaults to the configured workspace.` : p.label + (p.default ? ` (default ${p.default})` : ""));
+      const desc = isWorkspaceParam(p)
+        ? `${p.label} (defaults to workspace)`
+        : p.default ? `${p.label} (default: ${p.default})` : p.label;
+      const base = z.string().describe(desc);
       shape[p.name] = isWorkspaceParam(p) || !p.required || p.default ? base.optional() : base;
     }
     server.registerTool(
-      name(tool, action),
+      toolName(tool, action),
       {
         title: `${tool.name}: ${action.label}`,
-        description: [`${tool.name}. ${action.label}.`, action.desc, tool.summary, action.tier === "write" ? "Changes files." : "Read only."].filter(Boolean).join(" "),
+        description: buildDescription(tool, action),
         inputSchema: shape,
         annotations: { readOnlyHint: action.tier === "read", destructiveHint: false, openWorldHint: false },
       },
@@ -84,8 +250,8 @@ for (const tool of reg.tools) {
           throw e;
         }
         const [exe, ...prefix] = bin;
-        const res = await run(exe, [...prefix, ...args]);
-        return { isError: res.code !== 0, content: [{ type: "text" as const, text: res.out.trim() || "(no output)" }] };
+        const res = await run(exe, [...prefix, ...args], action.tier);
+        return { isError: res.code !== 0, content: [{ type: "text" as const, text: res.out }] };
       },
     );
   }

@@ -25,9 +25,26 @@ Game Intelligence needs a one-time **Set up knowledge base** (creates a local da
 
 ## Use it from Claude and Codex (MCP)
 
-Leikhus also runs as an MCP server, so agents can use all four tools directly: inspect a project, preview a generation spec, validate evidence, query knowledge, and read/check Relienne `.gamecanvas` boards. Switch it on and off with one command: `leikhus-mcp on [workspace-folder]`, `leikhus-mcp off`, `leikhus-mcp status` (after `ln -s "$PWD/scripts/leikhus-mcp" ~/.local/bin/leikhus-mcp`, or `bun run mcp:on` / `mcp:off`). It registers or removes the server in Claude Code and enables or disables it in Codex; new sessions pick the change up. It is off by default. For other clients, `bun run mcp:config [workspace-folder]` prints the setup lines.
+Leikhus also runs as a **project-scoped** MCP connector, so it never loads tools into unrelated repos or bloats your context window. Switch it on or off for a specific folder with `leikhus-mcp` (symlinked to `~/.local/bin/leikhus-mcp`, or `bun run mcp:on` / `mcp:off`):
 
-Agents get read-only tools by default. Folders must stay inside the allowed roots (`LEIKHUS_ROOTS`), and arguments are validated, never passed through a shell. Set `LEIKHUS_MCP_WRITE=1` to also expose the actions that change files (sample workspace, knowledge base setup, and Relienne `--as <session>` notes, candidate purpose suggestions, and Needs You questions). Relienne MCP integration lives strictly in Leikhus—`Relienne.app` itself stays free of any bundled MCP server or telemetry, and no lock/choose/owner-confirm action is exposed.
+```bash
+leikhus-mcp on ~/Repositories/my-game                    # read-only, this project only
+leikhus-mcp on ~/Repositories/my-game --tools canvas     # Relienne tools only
+leikhus-mcp on ~/Repositories/my-game --tools core       # Game Context + Harness + Intelligence
+leikhus-mcp on ~/Repositories/my-game --write            # opt in to guarded write tools
+leikhus-mcp status ~/Repositories/my-game                # shows both project and global status
+leikhus-mcp off ~/Repositories/my-game                   # disable for this project
+```
+
+In Claude Code this uses `--scope local` (no git noise, no bleed into other repos). In Codex it writes `<project>/.codex/config.toml`. Add `--global` only if you explicitly want it enabled across every repo. For other clients, `bun run mcp:config [project-folder] [tools]` prints ready-to-paste lines.
+
+### Context & performance guards
+
+- **Hidden probes skipped:** internal health actions (`capabilities`, `schema`) are omitted unless `LEIKHUS_MCP_INCLUDE_HIDDEN=1`.
+- **Tool filtering:** `LEIKHUS_MCP_TOOLS` accepts `all`, `core`, `canvas`, or a comma list of tool ids—skipped tools aren't even probed on disk.
+- **Compact responses:** JSON output is minified and capped at `LEIKHUS_MCP_MAX_CHARS` (default `64000`).
+- **Low overhead:** read calls use a short TTL cache (`LEIKHUS_MCP_CACHE_MS`, default `15000`, cleared on any write) and subprocesses are capped at `LEIKHUS_MCP_CONCURRENCY` (default `4`).
+- **Safety:** read-only by default, allowed roots enforced (`LEIKHUS_ROOTS`), no shell execution. `LEIKHUS_MCP_WRITE=1` exposes sample workspace, knowledge base setup, and Relienne `--as <session>` notes/suggestions/needs—never lock/choose/owner-confirm actions. `Relienne.app` itself stays free of bundled MCP or telemetry.
 
 ## Safety
 

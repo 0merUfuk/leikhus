@@ -35,25 +35,48 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
   });
   afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-  test("lists read tools only by default", async () => {
+  test("lists non-hidden read tools only by default", async () => {
     const c = await connect();
     const names = (await c.listTools()).tools.map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining([
       "game_context_project",
       "game_context_preview",
-      "game_harness_capabilities",
+      "game_harness_dimensions",
       "gisbrain_stats",
       "relienne_check",
       "relienne_find",
       "relienne_get",
       "relienne_purposes",
     ]));
+    // Hidden internal probes are excluded by default to save context tokens.
+    expect(names).not.toContain("game_context_capabilities");
+    expect(names).not.toContain("game_harness_capabilities");
+    expect(names).not.toContain("gisbrain_capabilities");
+    expect(names).not.toContain("relienne_schema");
     expect(names).not.toContain("game_context_example");
     expect(names).not.toContain("gisbrain_init");
     expect(names).not.toContain("relienne_suggest_note");
     expect(names).not.toContain("relienne_suggest_purpose");
     expect(names).not.toContain("relienne_need");
     await c.close();
+  });
+
+  test("filters tools by LEIKHUS_MCP_TOOLS preset and compacts JSON responses", async () => {
+    const canvasOnly = await connect({ LEIKHUS_MCP_TOOLS: "canvas" });
+    const cNames = (await canvasOnly.listTools()).tools.map((t) => t.name);
+    expect(cNames.sort()).toEqual(["relienne_check", "relienne_find", "relienne_get", "relienne_purposes"]);
+    await canvasOnly.close();
+
+    const coreOnly = await connect({ LEIKHUS_MCP_TOOLS: "core", LEIKHUS_MCP_MAX_CHARS: "1000" });
+    const coreNames = (await coreOnly.listTools()).tools.map((t) => t.name);
+    expect(coreNames.some((n) => n.startsWith("relienne_"))).toBe(false);
+    expect(coreNames).toContain("game_harness_dimensions");
+    const pv = await coreOnly.callTool({ name: "game_context_preview", arguments: {} });
+    const out = text(pv);
+    // Large responses respect LEIKHUS_MCP_MAX_CHARS; small JSON is minified (no pretty-print newlines).
+    if (out.length > 1000) expect(out).toContain("truncated at 1000 chars");
+    else expect(out.includes("\n  ")).toBe(false);
+    await coreOnly.close();
   });
 
   test("runs a real tool on the default workspace", async () => {

@@ -1,60 +1,175 @@
 #!/usr/bin/env bash
-# Turn the Leikhus MCP on or off for Claude Code and Codex.
-#   leikhus-mcp on [--write] [workspace-folder]   register and enable
-#   leikhus-mcp off                               remove from Claude Code, disable in Codex
-#   leikhus-mcp status
-# New Claude Code / Codex sessions pick the change up; open sessions keep their old state.
+# Toggle the Leikhus MCP connector on or off for Claude Code and Codex.
+# Default scope is the target project folder only (no bleed into unrelated repos).
+#
+#   leikhus-mcp on [project-dir] [--tools <list|preset>] [--write] [--global]
+#   leikhus-mcp off [project-dir] [--global]
+#   leikhus-mcp status [project-dir]
+#
+# Tool presets: all (default), core (game-context,game-harness,gisbrain), canvas (relienne)
+# Or pass a comma list of tool ids: --tools game-harness,relienne
+#
+# New Claude Code / Codex sessions pick the change up immediately; open sessions keep old state.
 set -euo pipefail
 SELF="$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "${BASH_SOURCE[0]}")"
 ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 SCRIPT="$ROOT/server/mcp.ts"
 BUN="$(command -v bun || echo "$HOME/.bun/bin/bun")"
-CODEX_CFG="$HOME/.codex/config.toml"
+GLOBAL_CODEX_CFG="$HOME/.codex/config.toml"
 STATE="$HOME/.config/leikhus/mcp-workspace"
 
-codex_enabled() {  # $1 = true|false ; creates the block if it is missing
-  [ -f "$CODEX_CFG" ] || return 0
-  python3 - "$CODEX_CFG" "$1" "$BUN" "$SCRIPT" "${2:-}" "${3:-}" <<'PY'
-import re,sys
-cfg,val,bun,script,ws,write=sys.argv[1:7]
-s=open(cfg).read()
-m=re.search(r'(?ms)^\[mcp_servers\.leikhus\]\n(.*?)(?=^\[|\Z)',s)
+codex_set() {  # $1 = cfg_path, $2 = true|false, $3 = ws, $4 = write, $5 = tools
+  python3 - "$1" "$2" "$BUN" "$SCRIPT" "${3:-}" "${4:-}" "${5:-}" <<'PY'
+import os, re, sys
+cfg, val, bun, script, ws, write, tools = sys.argv[1:8]
+if val != "true" and not os.path.exists(cfg):
+    sys.exit(0)
+os.makedirs(os.path.dirname(cfg), exist_ok=True)
+s = open(cfg).read() if os.path.exists(cfg) else ""
+m = re.search(r'(?ms)^\[mcp_servers\.leikhus\]\n(.*?)(?=^\[|\Z)', s)
+env_parts = []
+if ws:
+    env_parts.append(f'LEIKHUS_WORKSPACE = "{ws}"')
+if tools and tools != "all":
+    env_parts.append(f'LEIKHUS_MCP_TOOLS = "{tools}"')
+if write:
+    env_parts.append('LEIKHUS_MCP_WRITE = "1"')
+env_line = f'env = {{ {", ".join(env_parts)} }}' if env_parts else ""
+
 if not m:
-    if val!="true": sys.exit(0)
-    env=f'LEIKHUS_WORKSPACE = "{ws}"'+(', LEIKHUS_MCP_WRITE = "1"' if write else '')
-    s=s.rstrip("\n")+f'\n\n[mcp_servers.leikhus]\ncommand = "{bun}"\nargs = ["{script}"]\nenv = {{ {env} }}\nenabled = true\n'
+    if val != "true":
+        sys.exit(0)
+    block = f'[mcp_servers.leikhus]\ncommand = "{bun}"\nargs = ["{script}"]\n'
+    if env_line:
+        block += env_line + "\n"
+    block += "enabled = true\n"
+    s = (s.rstrip("\n") + "\n\n" if s.strip() else "") + block
 else:
-    body=m.group(1)
-    body=re.sub(r'(?m)^enabled\s*=.*\n','',body)
-    if ws:
-        env=f'LEIKHUS_WORKSPACE = "{ws}"'+(', LEIKHUS_MCP_WRITE = "1"' if write else '')
-        body=re.sub(r'(?m)^env\s*=.*\n',f'env = {{ {env} }}\n',body)
-    body=body.rstrip("\n")+f'\nenabled = {val}\n'
-    s=s[:m.start(1)]+body+"\n"+s[m.end(1):]
-open(cfg,"w").write(s)
+    body = re.sub(r'(?m)^enabled\s*=.*\n?', '', m.group(1))
+    if val == "true" and env_line:
+        if re.search(r'(?m)^env\s*=', body):
+            body = re.sub(r'(?m)^env\s*=.*\n?', env_line + "\n", body)
+        else:
+            body = body.rstrip("\n") + "\n" + env_line + "\n"
+    body = body.rstrip("\n") + f"\nenabled = {val}\n"
+    s = s[:m.start(1)] + body + "\n" + s[m.end(1):]
+open(cfg, "w").write(s)
 PY
 }
 
+codex_status_line() {  # $1 = cfg_path, $2 = label
+  local cfg="$1" label="$2"
+  if [ -f "$cfg" ] && python3 - "$cfg" <<'PY'
+import re, sys
+s = open(sys.argv[1]).read()
+m = re.search(r'(?ms)^\[mcp_servers\.leikhus\]\n(.*?)(?=^\[|\Z)', s)
+if not m:
+    sys.exit(1)
+body = m.group(1)
+if not re.search(r'(?m)^enabled\s*=\s*true\s*$', body):
+    sys.exit(1)
+env_m = re.search(r'(?m)^env\s*=\s*\{(.*)\}', body)
+print(env_m.group(1).strip() if env_m else "default")
+PY
+  then
+    true
+  else
+    echo "off"
+  fi
+}
+
+usage() {
+  cat <<'EOF'
+usage:
+  leikhus-mcp on [project-dir] [--tools <all|core|canvas|id,id>] [--write] [--global]
+  leikhus-mcp off [project-dir] [--global]
+  leikhus-mcp status [project-dir]
+EOF
+  exit 2
+}
+
 cmd="${1:-status}"; shift || true
+PROJECT="$PWD"
+WRITE=""
+GLOBAL=""
+TOOLS=""
+TARGET_SET=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --write) WRITE=1 ;;
+    --global) GLOBAL=1 ;;
+    --tools) shift; [ $# -gt 0 ] || usage; TOOLS="$1" ;;
+    --tools=*) TOOLS="${1#--tools=}" ;;
+    -h|--help) usage ;;
+    *)
+      if [ -z "$TARGET_SET" ]; then
+        PROJECT="$(cd "$1" && pwd)"
+        TARGET_SET=1
+      else
+        usage
+      fi ;;
+  esac
+  shift
+done
+
 case "$cmd" in
   on)
-    WRITE=""; WS=""
-    for a in "$@"; do if [ "$a" = "--write" ]; then WRITE=1; else WS="$(cd "$a" && pwd)"; fi; done
-    [ -n "$WS" ] || WS="$(cat "$STATE" 2>/dev/null || true)"
-    [ -n "$WS" ] || { [ -d "$ROOT/.workspaces/skyscraper" ] && WS="$ROOT/.workspaces/skyscraper" || WS="$ROOT/.workspaces/sample"; }
-    mkdir -p "$(dirname "$STATE")"; echo "$WS" > "$STATE"
-    claude mcp remove leikhus --scope user >/dev/null 2>&1 || true
-    ENVS=(-e "LEIKHUS_WORKSPACE=$WS"); [ -n "$WRITE" ] && ENVS+=(-e "LEIKHUS_MCP_WRITE=1")
-    claude mcp add leikhus --scope user "${ENVS[@]}" -- "$BUN" "$SCRIPT" >/dev/null
-    codex_enabled true "$WS" "$WRITE"
-    echo "Leikhus MCP: ON  (workspace: $WS$([ -n "$WRITE" ] && echo ', write tools enabled'))"
-    echo "Start a new Claude Code / Codex session to use it." ;;
+    WS="$PROJECT"
+    [ -n "$TOOLS" ] || TOOLS="all"
+    if [ -n "$GLOBAL" ]; then
+      CLAUDE_SCOPE="user"
+      CODEX_CFG="$GLOBAL_CODEX_CFG"
+      SCOPE_LABEL="GLOBAL (all repos)"
+    else
+      CLAUDE_SCOPE="local"
+      CODEX_CFG="$PROJECT/.codex/config.toml"
+      SCOPE_LABEL="project-only ($PROJECT)"
+    fi
+    mkdir -p "$(dirname "$STATE")" && echo "$WS" > "$STATE"
+
+    (cd "$PROJECT" && claude mcp remove leikhus --scope "$CLAUDE_SCOPE" >/dev/null 2>&1 || true)
+    ENVS=(-e "LEIKHUS_WORKSPACE=$WS")
+    [ "$TOOLS" != "all" ] && ENVS+=(-e "LEIKHUS_MCP_TOOLS=$TOOLS")
+    [ -n "$WRITE" ] && ENVS+=(-e "LEIKHUS_MCP_WRITE=1")
+    (cd "$PROJECT" && claude mcp add leikhus --scope "$CLAUDE_SCOPE" "${ENVS[@]}" -- "$BUN" "$SCRIPT" >/dev/null)
+
+    codex_set "$CODEX_CFG" true "$WS" "$WRITE" "$TOOLS"
+    echo "Leikhus MCP: ON [$SCOPE_LABEL]"
+    echo "  tools: $TOOLS | mode: $([ -n "$WRITE" ] && echo 'read+write (guarded)' || echo 'read-only')"
+    echo "  Start a new Claude Code / Codex session in $PROJECT to use it." ;;
+
   off)
-    claude mcp remove leikhus --scope user >/dev/null 2>&1 || true
-    codex_enabled false
-    echo "Leikhus MCP: OFF" ;;
+    if [ -n "$GLOBAL" ]; then
+      claude mcp remove leikhus --scope user >/dev/null 2>&1 || true
+      codex_set "$GLOBAL_CODEX_CFG" false
+      echo "Leikhus MCP: OFF [global]"
+    else
+      (cd "$PROJECT" && claude mcp remove leikhus --scope local >/dev/null 2>&1 || true)
+      codex_set "$PROJECT/.codex/config.toml" false
+      echo "Leikhus MCP: OFF [project: $PROJECT]"
+    fi ;;
+
   status)
-    if claude mcp get leikhus >/dev/null 2>&1; then echo "Claude Code: ON"; else echo "Claude Code: off"; fi
-    if grep -A6 '^\[mcp_servers.leikhus\]' "$CODEX_CFG" 2>/dev/null | grep -q '^enabled = true'; then echo "Codex: ON"; else echo "Codex: off"; fi ;;
-  *) echo "usage: leikhus-mcp on [--write] [workspace] | off | status"; exit 2 ;;
+    echo "Project ($PROJECT):"
+    if (cd "$PROJECT" && claude mcp get leikhus >/dev/null 2>&1); then
+      echo "  Claude Code: ON"
+    else
+      echo "  Claude Code: off"
+    fi
+    echo "  Codex: $(codex_status_line "$PROJECT/.codex/config.toml" project)"
+    echo "Global (all repos):"
+    if claude mcp get leikhus >/dev/null 2>&1 && grep -q '"leikhus"' "$HOME/.claude.json" 2>/dev/null && python3 - "$HOME/.claude.json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+sys.exit(0 if "leikhus" in (d.get("mcpServers") or {}) else 1)
+PY
+    then
+      echo "  Claude Code: ON"
+    else
+      echo "  Claude Code: off"
+    fi
+    echo "  Codex: $(codex_status_line "$GLOBAL_CODEX_CFG" global)" ;;
+
+  *) usage ;;
 esac
