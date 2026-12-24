@@ -1,6 +1,6 @@
 {
   "name": "leikhus",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Local control center for the AI tool suite: status, actions, run history.",
@@ -13,7 +13,8 @@
     "mcp": "bun server/mcp.ts",
     "mcp:config": "bun scripts/mcp-config.ts",
     "mcp:on": "bash scripts/leikhus-mcp on",
-    "mcp:off": "bash scripts/leikhus-mcp off"
+    "mcp:off": "bash scripts/leikhus-mcp off",
+    "plugin:validate": "claude plugin validate ."
   },
   "devDependencies": {
     "@types/bun": "latest",

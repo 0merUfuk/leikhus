@@ -64,7 +64,14 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
   test("filters tools by LEIKHUS_MCP_TOOLS preset and compacts JSON responses", async () => {
     const canvasOnly = await connect({ LEIKHUS_MCP_TOOLS: "canvas" });
     const cNames = (await canvasOnly.listTools()).tools.map((t) => t.name);
-    expect(cNames.sort()).toEqual(["relienne_check", "relienne_find", "relienne_get", "relienne_purposes"]);
+    expect(cNames.sort()).toEqual(["leikhus_doctor", "relienne_check", "relienne_find", "relienne_get", "relienne_purposes"]);
+    const doc = await canvasOnly.callTool({ name: "leikhus_doctor", arguments: {} });
+    expect(doc.isError).toBeFalsy();
+    const report = JSON.parse(text(doc));
+    expect(report.mode).toBe("read-only");
+    expect(report.toolFilter).toBe("canvas");
+    expect(report.tools.find((t: any) => t.id === "relienne").installed).toBe(true);
+    expect(report.tools.find((t: any) => t.id === "game-context").filteredOut).toBe(true);
     await canvasOnly.close();
 
     const coreOnly = await connect({ LEIKHUS_MCP_TOOLS: "core", LEIKHUS_MCP_MAX_CHARS: "1000" });
@@ -173,5 +180,22 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     expect(after.isError).toBeFalsy();
     expect(JSON.parse(text(after)).problems).toEqual([]);
     await rw.close();
+  });
+
+  test("plugin manifests stay valid and share the package version", () => {
+    const repo = join(import.meta.dir, "..");
+    const readJson = (p: string) => JSON.parse(require("node:fs").readFileSync(join(repo, p), "utf8"));
+    const pkg = readJson("package.json");
+    const claudePlugin = readJson(".claude-plugin/plugin.json");
+    const claudeMarket = readJson(".claude-plugin/marketplace.json");
+    const codexPlugin = readJson(".codex-plugin/plugin.json");
+    const codexMarket = readJson(".agents/plugins/marketplace.json");
+    const mcpJson = readJson(".mcp.json");
+    expect(claudePlugin.version).toBe(pkg.version);
+    expect(claudeMarket.version).toBe(pkg.version);
+    expect(codexPlugin.version).toBe(pkg.version);
+    expect(claudeMarket.plugins[0].name).toBe("leikhus");
+    expect(codexMarket.plugins[0].name).toBe("leikhus");
+    expect(mcpJson.mcpServers.leikhus.args[0]).toContain("scripts/mcp-launch.sh");
   });
 });

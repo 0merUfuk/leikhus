@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json.schemastore.org/claude-marketplace.json",
+  "name": "leikhus",
+  "owner": {
+    "name": "Omer Ufuk",
+    "url": "https://github.com/0merUfuk"
+  },
+  "description": "Leikhus game development toolkit plugin for Claude Code.",
+  "version": "0.2.0",
+  "plugins": [
+    {
+      "name": "leikhus",
+      "source": "./",
+      "description": "Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) board tools with strict read-only defaults."
+    }
+  ]
+}

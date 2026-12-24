@@ -1,0 +1,10 @@
+{
+  "name": "leikhus",
+  "plugins": [
+    {
+      "name": "leikhus",
+      "source": "./",
+      "description": "Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) board tools with strict read-only defaults."
+    }
+  ]
+}

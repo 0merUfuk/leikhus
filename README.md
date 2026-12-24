@@ -23,7 +23,21 @@ Four tools: **Game Context**, **Game Harness**, **Game Intelligence**, and **Rel
 
 Game Intelligence needs a one-time **Set up knowledge base** (creates a local database). Its analysis and prediction commands use your own model key; the dashboard only exposes read-only queries.
 
-## Use it from Claude and Codex (MCP)
+## Install as a Plugin (Claude Code & Codex)
+
+Leikhus ships native plugin and marketplace manifests (`.claude-plugin/`, `.codex-plugin/`, `.agents/plugins/marketplace.json`, `.mcp.json`, and progressive-disclosure `skills/leikhus/`). On first launch, `scripts/mcp-launch.sh` automatically bootstraps the Python tool wheels into `~/.local/share/leikhus/runtime` (reused across plugin upgrades).
+
+- **Claude Code:**
+  ```
+  /plugin install leikhus --marketplace 0merUfuk/leikhus
+  ```
+  Then enable/disable **Leikhus** per project or globally in `/plugin`.
+- **Codex:** add `0merUfuk/leikhus` via the plugin manager (`codex plugin`) to load the shared skill and `.mcp.json`.
+- **Diagnostics:** call `leikhus_doctor` inside any session to see installed tools, versions, allowed roots, active tool filter, and fix hints.
+
+Relienne (`canvas`) is optional: if it isn't installed on a user's machine, `relienne_*` tools are skipped cleanly with zero errors.
+
+## Use it from Claude and Codex (manual MCP toggle)
 
 Leikhus also runs as a **project-scoped** MCP connector, so it never loads tools into unrelated repos or bloats your context window. Switch it on or off for a specific folder with `leikhus-mcp` (symlinked to `~/.local/bin/leikhus-mcp`, or `bun run mcp:on` / `mcp:off`):
 

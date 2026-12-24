@@ -1,0 +1,44 @@
+{
+  "name": "leikhus",
+  "displayName": "Leikhus",
+  "version": "0.2.0",
+  "description": "Local game development control room: Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) boards.",
+  "author": {
+    "name": "Omer Ufuk",
+    "url": "https://github.com/0merUfuk"
+  },
+  "homepage": "https://github.com/0merUfuk/leikhus",
+  "repository": "https://github.com/0merUfuk/leikhus",
+  "license": "MIT",
+  "icon": "./brand/leikhus-512.png",
+  "keywords": [
+    "game-dev",
+    "mcp",
+    "relienne",
+    "game-harness",
+    "game-context",
+    "gisbrain"
+  ],
+  "userConfig": {
+    "workspace": {
+      "type": "directory",
+      "title": "Default game workspace",
+      "description": "Optional default workspace folder for Game Context and Game Harness actions.",
+      "required": false
+    },
+    "tools": {
+      "type": "string",
+      "title": "Tool preset",
+      "description": "Which tools to expose: all (default), core (game-context,game-harness,gisbrain), canvas (relienne), or comma-separated ids.",
+      "required": false,
+      "default": "all"
+    },
+    "allowWrite": {
+      "type": "boolean",
+      "title": "Enable guarded write tools",
+      "description": "When true, also exposes sample workspace creation, knowledge base init, and Relienne --as session notes/suggestions/needs. Never locks or confirms owner decisions.",
+      "required": false,
+      "default": false
+    }
+  }
+}

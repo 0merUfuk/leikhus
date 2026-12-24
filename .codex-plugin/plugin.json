@@ -1,0 +1,13 @@
+{
+  "name": "leikhus",
+  "version": "0.2.0",
+  "description": "Local game development control room: Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) boards.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "extensions": {
+    "com.openai": {
+      "icon": "./brand/leikhus-512.png",
+      "category": "developer-tools"
+    }
+  }
+}

@@ -212,10 +212,12 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
 
 const server = new McpServer({ name: "leikhus", version: "0.2.0" });
 
+const resolvedTools: Array<{ id: string; installed: boolean; bin: string | null; filteredOut: boolean }> = [];
 for (const tool of reg.tools) {
-  if (toolFilter && !toolFilter.has(tool.id.toLowerCase())) continue;
-  const bin = resolveBin(tool);
-  if (!bin) continue;
+  const filteredOut = !!(toolFilter && !toolFilter.has(tool.id.toLowerCase()));
+  const bin = filteredOut ? null : resolveBin(tool);
+  resolvedTools.push({ id: tool.id, installed: !!bin, bin: bin?.[0] ?? null, filteredOut });
+  if (filteredOut || !bin) continue;
   for (const action of tool.actions) {
     if (action.hidden && !includeHidden) continue;
     if (action.tier === "write" && !allowWrite) continue;
@@ -256,5 +258,33 @@ for (const tool of reg.tools) {
     );
   }
 }
+
+server.registerTool(
+  "leikhus_doctor",
+  {
+    title: "Leikhus: Doctor",
+    description: "Reports installed tools, active filters, allowed roots, and runtime limits.",
+    inputSchema: {},
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+  },
+  async () => {
+    const missing = resolvedTools.filter((t) => !t.filteredOut && !t.installed).map((t) => t.id);
+    const report = {
+      version: "0.2.0",
+      mode: allowWrite ? "read+write" : "read-only",
+      toolFilter: process.env.LEIKHUS_MCP_TOOLS || "all",
+      defaultWorkspace: defaultWorkspace || null,
+      roots,
+      maxChars,
+      cacheTtlMs,
+      maxConcurrency,
+      tools: resolvedTools,
+      hints: missing.length
+        ? [`Missing tools: ${missing.join(", ")}. Run scripts/mcp-launch.sh (or bun run setup) for Python tools; install Relienne for canvas.`]
+        : [],
+    };
+    return { isError: false, content: [{ type: "text" as const, text: JSON.stringify(report) }] };
+  },
+);
 
 await server.connect(new StdioServerTransport());

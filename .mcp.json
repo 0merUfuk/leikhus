@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "leikhus": {
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/mcp-launch.sh"
+      ],
+      "env": {
+        "LEIKHUS_MCP_TOOLS": "all"
+      }
+    }
+  }
+}
