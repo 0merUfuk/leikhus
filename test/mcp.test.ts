@@ -189,11 +189,15 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     const claudePlugin = readJson(".claude-plugin/plugin.json");
     const claudeMarket = readJson(".claude-plugin/marketplace.json");
     const codexPlugin = readJson(".codex-plugin/plugin.json");
+    const rootPlugin = readJson("plugin.json");
     const codexMarket = readJson(".agents/plugins/marketplace.json");
     const mcpJson = readJson(".plugin-mcp.json");
     expect(claudePlugin.version).toBe(pkg.version);
     expect(claudeMarket.version).toBe(pkg.version);
     expect(codexPlugin.version).toBe(pkg.version);
+    expect(rootPlugin.version).toBe(pkg.version);
+    expect(codexPlugin.interface.shortDescription).toBeTruthy();
+    expect(codexPlugin.interface.logo).toBe("./brand/leikhus-512.png");
     expect(claudeMarket.plugins[0].name).toBe("leikhus");
     expect(codexMarket.plugins[0].name).toBe("leikhus");
     expect(mcpJson.mcpServers.leikhus.args[0]).toContain("scripts/mcp-launch.sh");

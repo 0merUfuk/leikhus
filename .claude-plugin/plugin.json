@@ -1,7 +1,7 @@
 {
   "name": "leikhus",
   "displayName": "Leikhus",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Local game development control room: Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) boards.",
   "mcpServers": "./.plugin-mcp.json",
   "author": {

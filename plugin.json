@@ -1,0 +1,45 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "leikhus",
+  "version": "0.2.2",
+  "description": "Local game development control room: Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) boards.",
+  "author": {
+    "name": "Omer Ufuk",
+    "url": "https://github.com/0merUfuk"
+  },
+  "homepage": "https://github.com/0merUfuk/leikhus",
+  "repository": "https://github.com/0merUfuk/leikhus",
+  "license": "MIT",
+  "keywords": [
+    "game-dev",
+    "mcp",
+    "relienne",
+    "game-harness",
+    "game-context",
+    "gisbrain"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Leikhus",
+        "shortDescription": "Game dev tools and board checks",
+        "longDescription": "Connects Game Harness (26 concerns), Game Context (reference-first specs), Game Intelligence (design patterns and mechanics), and optional Relienne (.gamecanvas) boards with strict read-only defaults.",
+        "developerName": "Omer Ufuk",
+        "category": "Developer Tools",
+        "logo": "./brand/leikhus-512.png",
+        "composerIcon": "./brand/leikhus-192.png",
+        "websiteURL": "https://github.com/0merUfuk/leikhus",
+        "capabilities": [
+          "Interactive",
+          "Read",
+          "Write"
+        ],
+        "defaultPrompt": [
+          "Run leikhus_doctor to check which game tools are installed.",
+          "Assess which game-dev concerns a change touches using Game Harness.",
+          "Check my Relienne .gamecanvas board for open problems."
+        ]
+      }
+    }
+  }
+}
