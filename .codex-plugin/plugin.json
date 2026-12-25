@@ -1,6 +1,6 @@
 {
   "name": "leikhus",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Local game development control room: Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) boards.",
   "author": {
     "name": "Omer Ufuk",

@@ -4,5 +4,5 @@
     "strict": true, "noEmit": true, "skipLibCheck": true, "types": ["bun"],
     "allowImportingTsExtensions": true
   },
-  "include": ["server", "test"]
+  "include": ["server", "scripts", "test"]
 }

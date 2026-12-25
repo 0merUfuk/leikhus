@@ -21,12 +21,14 @@
  *   LEIKHUS_HOME           data folder (default ~/.config/leikhus)
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { ParamError, buildArgs, expand, loadRegistry, resolveBin, type Action, type Param, type Tool } from "./registry.ts";
+import { syncRelienneToLeikhus } from "./relienne-sync.ts";
 
 const root = resolve(import.meta.dir, "..");
 const TIMEOUT_MS = 60_000;
@@ -210,14 +212,42 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
-const server = new McpServer({ name: "leikhus", version: "0.2.2" });
+const server = new McpServer({ name: "leikhus", version: "0.3.0" });
+
+const PROFILE_RE = /^(?!.*\.\.)(?!\/)[A-Za-z0-9._\/-]+\.json$/;
+const SESSION_RE = /^[A-Za-z0-9._-]{1,64}$/;
+
+function validatePathInRoots(rawPath: string, label: string): string {
+  const trimmed = rawPath.trim();
+  if (!trimmed || trimmed.length > 500 || /[\0\r\n]/.test(trimmed)) {
+    throw new ParamError(`${label} is invalid`);
+  }
+  const resolvedRoots = roots.map((r) => resolve(expand(r)));
+  const realRoots = resolvedRoots.filter((r) => existsSync(r)).map((r) => realpathSync(r));
+  const abs = resolve(expand(trimmed));
+  const inResolvedRoots = resolvedRoots.some((r) => abs === r || abs.startsWith(r + sep));
+  if (!inResolvedRoots) {
+    throw new ParamError(`${label} must be inside ${roots.join(", ")}`);
+  }
+  if (!existsSync(abs)) {
+    throw new ParamError(`${label} not found: ${abs}`);
+  }
+  const real = realpathSync(abs);
+  const inRealRoots = realRoots.some((r) => real === r || real.startsWith(r + sep));
+  if (!inRealRoots) {
+    throw new ParamError(`${label} escapes allowed roots via symlink: ${abs}`);
+  }
+  return abs;
+}
 
 const resolvedTools: Array<{ id: string; installed: boolean; bin: string | null; filteredOut: boolean }> = [];
+let relienneSyncEnabled = false;
 for (const tool of reg.tools) {
   const filteredOut = !!(toolFilter && !toolFilter.has(tool.id.toLowerCase()));
   const bin = filteredOut ? null : resolveBin(tool);
   resolvedTools.push({ id: tool.id, installed: !!bin, bin: bin?.[0] ?? null, filteredOut });
   if (filteredOut || !bin) continue;
+  if (tool.id === "relienne") relienneSyncEnabled = true;
   for (const action of tool.actions) {
     if (action.hidden && !includeHidden) continue;
     if (action.tier === "write" && !allowWrite) continue;
@@ -259,6 +289,105 @@ for (const tool of reg.tools) {
   }
 }
 
+if (relienneSyncEnabled) {
+  server.registerTool(
+    "relienne_sync",
+    {
+      title: "Relienne: Sync Decisions & Propose Needs",
+      description:
+        "Syncs locked/chosen owner decisions from a Relienne board into .leikhus/relienne-decisions.json and harness-profile.json, and optionally proposes/posts deduplicated Needs You questions for Game Harness gaps. Dry-run by default.",
+      inputSchema: {
+        board: z.string().describe("Path to .gamecanvas board (or .json board) inside allowed roots"),
+        workspace: z.string().optional().describe("Game repo folder (defaults to LEIKHUS_WORKSPACE), inside allowed roots"),
+        profile: z.string().optional().describe("Profile filename relative to workspace (default: harness-profile.json)"),
+        write: z.boolean().optional().describe("Apply updates to .leikhus/relienne-decisions.json and harness-profile.json (default: false; requires LEIKHUS_MCP_WRITE=1)"),
+        propose_needs: z.boolean().optional().describe("Propose deduplicated Needs You questions for Game Harness gaps (default: false)"),
+        post_needs: z.boolean().optional().describe("Post deduplicated Needs You questions to the Relienne board (default: false; requires write=true and LEIKHUS_MCP_WRITE=1)"),
+        needs: z.array(z.object({
+          title: z.string(),
+          text: z.string().optional(),
+          dimension: z.string().optional(),
+          page: z.string().optional(),
+        })).optional().describe("Optional explicit Needs You proposals (auto-derived from game-harness coverage when omitted)"),
+        session: z.string().optional().describe("Session name for --as attribution when posting Needs You items (default: leikhus-sync)"),
+      },
+      annotations: { readOnlyHint: !allowWrite, destructiveHint: false, openWorldHint: false },
+    },
+    async (input) => {
+      const workspaceRaw = input.workspace?.trim() || defaultWorkspace;
+      if (!workspaceRaw) {
+        return {
+          isError: true,
+          content: [{ type: "text" as const, text: "workspace is required (pass workspace or set LEIKHUS_WORKSPACE)." }],
+        };
+      }
+
+      const wantWrite = input.write === true;
+      const wantPostNeeds = input.post_needs === true;
+      if (wantWrite || wantPostNeeds) {
+        if (!allowWrite) {
+          return {
+            isError: true,
+            content: [{
+              type: "text" as const,
+              text: "Write mode disabled: set LEIKHUS_MCP_WRITE=1 to run relienne_sync with write=true or post_needs=true (omit them for dry-run).",
+            }],
+          };
+        }
+        if (wantPostNeeds && !wantWrite) {
+          return {
+            isError: true,
+            content: [{ type: "text" as const, text: "post_needs=true requires write=true." }],
+          };
+        }
+      }
+
+      let validBoard: string;
+      let validWorkspace: string;
+      try {
+        validBoard = validatePathInRoots(input.board, "Board");
+        validWorkspace = validatePathInRoots(workspaceRaw, "Workspace");
+      } catch (e) {
+        if (e instanceof ParamError) {
+          return { isError: true, content: [{ type: "text" as const, text: e.message }] };
+        }
+        throw e;
+      }
+
+      if (input.profile !== undefined && !PROFILE_RE.test(input.profile)) {
+        return { isError: true, content: [{ type: "text" as const, text: `Invalid profile path: ${input.profile}` }] };
+      }
+      if (input.session !== undefined && (input.session.startsWith("-") || !SESSION_RE.test(input.session))) {
+        return { isError: true, content: [{ type: "text" as const, text: `Invalid session name: ${input.session}` }] };
+      }
+
+      if (wantWrite || wantPostNeeds) cache.clear();
+      await acquire();
+      try {
+        const result = syncRelienneToLeikhus({
+          boardPath: validBoard,
+          repoDir: validWorkspace,
+          ...(input.profile !== undefined ? { profileName: input.profile } : {}),
+          write: wantWrite,
+          proposeNeeds: input.propose_needs === true,
+          postNeeds: wantPostNeeds,
+          ...(input.needs !== undefined ? { needs: input.needs } : {}),
+          ...(input.session !== undefined ? { session: input.session } : {}),
+        });
+        return { isError: false, content: [{ type: "text" as const, text: compactOutput(JSON.stringify(result)) }] };
+      } catch (e) {
+        return {
+          isError: true,
+          content: [{ type: "text" as const, text: e instanceof Error ? e.message : String(e) }],
+        };
+      } finally {
+        if (wantWrite || wantPostNeeds) cache.clear();
+        release();
+      }
+    },
+  );
+}
+
 server.registerTool(
   "leikhus_doctor",
   {
@@ -270,7 +399,7 @@ server.registerTool(
   async () => {
     const missing = resolvedTools.filter((t) => !t.filteredOut && !t.installed).map((t) => t.id);
     const report = {
-      version: "0.2.2",
+      version: "0.3.0",
       mode: allowWrite ? "read+write" : "read-only",
       toolFilter: process.env.LEIKHUS_MCP_TOOLS || "all",
       defaultWorkspace: defaultWorkspace || null,

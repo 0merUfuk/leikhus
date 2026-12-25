@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "leikhus",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Local game development control room: Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) boards.",
   "author": {
     "name": "Omer Ufuk",

@@ -1,108 +1,165 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
-import { join, resolve } from "path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  GAME_HARNESS_DIMENSION_IDS,
+  normalizeNeedText,
+  syncRelienneToLeikhus,
+  type ProposedNeed,
+  type RelienneBoard,
+  type RelienneDecision,
+  type RelienneNeed,
+  type SyncedDecisionRecord,
+  type SyncOptions,
+  type SyncResult,
+} from "../server/relienne-sync.ts";
 
-export interface RelienneDecision {
-  id: string;
-  title: string;
-  topic: string;
-  status: string;
-  reason?: string;
+export {
+  GAME_HARNESS_DIMENSION_IDS,
+  normalizeNeedText,
+  syncRelienneToLeikhus,
+  type ProposedNeed,
+  type RelienneBoard,
+  type RelienneDecision,
+  type RelienneNeed,
+  type SyncedDecisionRecord,
+  type SyncOptions,
+  type SyncResult,
+};
+
+const USAGE = `Usage: bun scripts/sync-relienne.ts <board.gamecanvas|board.json> <repo-dir> [profile.json] [options]
+
+Options:
+  --write               Apply .leikhus/relienne-decisions.json and harness-profile.json updates (default: dry-run)
+  --propose-needs       Compute and deduplicate Needs You proposals (from --needs-json or game-harness coverage)
+  --post-needs          Post non-duplicate Needs You items to the board (requires --write)
+  --needs-json <path>   JSON file containing explicit ProposedNeed[]
+  --as <session>        Session attribution for --post-needs (default: leikhus-sync)
+  --profile <name>      Override profile filename (default: harness-profile.json)
+  -h, --help            Show this help message`;
+
+function failUsage(message: string): never {
+  console.error(`Error: ${message}\n\n${USAGE}`);
+  process.exit(1);
 }
 
-export interface RelienneBoard {
-  decisions?: RelienneDecision[];
-}
+export function parseCliArgs(argv: string[]): SyncOptions & { help?: boolean } {
+  const positionals: string[] = [];
+  let write = false;
+  let proposeNeeds = false;
+  let postNeeds = false;
+  let needsJsonPath: string | undefined;
+  let session: string | undefined;
+  let profileFlag: string | undefined;
 
-export interface SyncResult {
-  exportedCount: number;
-  mappedDimensions: string[];
-  unmappedTopics: string[];
-  snapshotPath: string;
-}
-
-export function syncRelienneToLeikhus(
-  boardPath: string,
-  repoDir: string,
-  profileName = "harness-profile.json"
-): SyncResult {
-  const absBoard = resolve(boardPath);
-  const absRepo = resolve(repoDir);
-  const profilePath = join(absRepo, profileName);
-
-  if (!existsSync(absBoard)) {
-    throw new Error(`Relienne board not found: ${absBoard}`);
-  }
-  if (!existsSync(profilePath)) {
-    throw new Error(`Leikhus profile not found: ${profilePath}`);
-  }
-
-  const board: RelienneBoard = JSON.parse(readFileSync(absBoard, "utf8"));
-  const profile = JSON.parse(readFileSync(profilePath, "utf8"));
-  const topicMap: Record<string, string> = profile.relienne_topic_map || {};
-
-  const locked = (board.decisions || []).filter(
-    (d) => d.status === "locked" && typeof d.reason === "string" && d.reason.trim().length > 0
-  );
-
-  const unmappedTopics = new Set<string>();
-  const mappedDimensions = new Set<string>();
-
-  for (const d of locked) {
-    const dim = topicMap[d.topic];
-    if (!dim) {
-      unmappedTopics.add(d.topic);
-    } else {
-      mappedDimensions.add(dim);
+  const takeValue = (flag: string, i: number, inlineVal?: string): { val: string; nextIndex: number } => {
+    if (inlineVal !== undefined) {
+      if (inlineVal.length === 0) failUsage(`Missing value for ${flag}`);
+      return { val: inlineVal, nextIndex: i };
     }
-  }
-
-  const leikhusDir = join(absRepo, ".leikhus");
-  mkdirSync(leikhusDir, { recursive: true });
-  const relSnapshot = ".leikhus/relienne-decisions.json";
-  const snapshotPath = join(absRepo, relSnapshot);
-
-  writeFileSync(
-    snapshotPath,
-    JSON.stringify(
-      {
-        synced_at: new Date().toISOString(),
-        source_board: absBoard,
-        locked_decisions: locked,
-      },
-      null,
-      2
-    )
-  );
-
-  profile.dimensions = profile.dimensions || {};
-  for (const dim of mappedDimensions) {
-    const existing: string[] = Array.isArray(profile.dimensions[dim]?.evidence)
-      ? profile.dimensions[dim].evidence
-      : [];
-    if (!existing.includes(relSnapshot)) {
-      profile.dimensions[dim] = {
-        ...profile.dimensions[dim],
-        evidence: [...existing, relSnapshot],
-      };
+    const next = argv[i + 1];
+    if (next === undefined || next.length === 0 || next.startsWith("--")) {
+      failUsage(`Missing value for ${flag}`);
     }
+    return { val: next, nextIndex: i + 1 };
+  };
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "-h" || arg === "--help") {
+      return { boardPath: "", repoDir: "", help: true };
+    }
+    if (arg === "--write") {
+      write = true;
+      continue;
+    }
+    if (arg === "--propose-needs") {
+      proposeNeeds = true;
+      continue;
+    }
+    if (arg === "--post-needs") {
+      postNeeds = true;
+      continue;
+    }
+    if (arg === "--needs-json" || arg.startsWith("--needs-json=")) {
+      const inline = arg.includes("=") ? arg.slice("--needs-json=".length) : undefined;
+      const { val, nextIndex } = takeValue("--needs-json", i, inline);
+      needsJsonPath = val;
+      i = nextIndex;
+      continue;
+    }
+    if (arg === "--as" || arg.startsWith("--as=")) {
+      const inline = arg.includes("=") ? arg.slice("--as=".length) : undefined;
+      const { val, nextIndex } = takeValue("--as", i, inline);
+      session = val;
+      i = nextIndex;
+      continue;
+    }
+    if (arg === "--profile" || arg.startsWith("--profile=")) {
+      const inline = arg.includes("=") ? arg.slice("--profile=".length) : undefined;
+      const { val, nextIndex } = takeValue("--profile", i, inline);
+      profileFlag = val;
+      i = nextIndex;
+      continue;
+    }
+    if (arg.startsWith("-")) {
+      failUsage(`Unknown flag: ${arg}`);
+    }
+    positionals.push(arg);
   }
 
-  writeFileSync(profilePath, JSON.stringify(profile, null, 2));
+  if (positionals.length < 2) {
+    failUsage("Both <board.gamecanvas|board.json> and <repo-dir> are required");
+  }
+  if (positionals.length > 3) {
+    failUsage(`Unexpected extra positional argument: ${positionals[3]}`);
+  }
+
+  const [boardPath, repoDir, positionalProfile] = positionals;
+  const profileName = profileFlag ?? positionalProfile;
+
+  let needs: ProposedNeed[] | undefined;
+  if (needsJsonPath !== undefined) {
+    const absNeeds = resolve(needsJsonPath);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(absNeeds, "utf8"));
+    } catch (err) {
+      failUsage(`Failed to read --needs-json (${absNeeds}): ${(err as Error).message}`);
+    }
+    if (!Array.isArray(parsed)) {
+      failUsage("--needs-json must contain a JSON array of ProposedNeed objects");
+    }
+    needs = parsed as ProposedNeed[];
+    proposeNeeds = true;
+  }
+
+  if (postNeeds && !write) {
+    failUsage("--post-needs requires --write");
+  }
 
   return {
-    exportedCount: locked.length,
-    mappedDimensions: [...mappedDimensions],
-    unmappedTopics: [...unmappedTopics],
-    snapshotPath,
+    boardPath,
+    repoDir,
+    ...(profileName !== undefined ? { profileName } : {}),
+    write,
+    proposeNeeds,
+    postNeeds,
+    ...(needs !== undefined ? { needs } : {}),
+    ...(session !== undefined ? { session } : {}),
   };
 }
 
 if (import.meta.main) {
-  const [boardPath, repoDir, profileName] = process.argv.slice(2);
-  if (!boardPath || !repoDir) {
-    console.error("Usage: bun scripts/sync-relienne.ts <board.json> <repo-dir> [profile.json]");
+  const parsed = parseCliArgs(process.argv.slice(2));
+  if (parsed.help) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  try {
+    const result = syncRelienneToLeikhus(parsed);
+    console.log(JSON.stringify(result, null, 2));
+  } catch (err) {
+    console.error(`Error: ${(err as Error).message}`);
     process.exit(1);
   }
-  const result = syncRelienneToLeikhus(boardPath, repoDir, profileName);
-  console.log(JSON.stringify(result, null, 2));
 }

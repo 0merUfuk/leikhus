@@ -88,10 +88,17 @@ Network mode refuses to start without a token of at least 32 characters and only
 
 ## Relienne bridge
 
-Sync locked decisions (with a reason) from a [Relienne](https://github.com/0merUfuk/relienne) board into a game repo's `.leikhus/relienne-decisions.json` and link them as evidence in `harness-profile.json` using `relienne_topic_map`:
+`relienne_sync` (MCP) and `scripts/sync-relienne.ts` (CLI) run a dry-run-by-default, idempotent bridge between [Relienne](https://github.com/0merUfuk/relienne) and Game Harness:
+
+- **Decision sync:** reads `.gamecanvas` boards directly via `canvas find` (or flat `.json` boards), exports `locked` and `chosen` decisions that carry `ownerSaid`, `quote`, or `reason` (skipping `candidate` decisions) to `.leikhus/relienne-decisions.json`, links mapped topics via `relienne_topic_map` as structured evidence in `harness-profile.json`, and lists unmapped topics (such as `"Other"`) explicitly in the sync summary.
+- **Reverse loop (`Needs You`):** when `--propose-needs` / `propose_needs=true` is passed, proposes Needs You questions for Game Harness dimensions missing human judgment (or explicit `--needs-json` / `needs`), deduplicated against existing board Needs. Posting (`--post-needs` / `post_needs=true`) requires `--write` (`write=true` and `LEIKHUS_MCP_WRITE=1` in MCP) and attributes items via `--as <session>`.
 
 ```bash
-bun scripts/sync-relienne.ts <board.json> <repo-dir> [harness-profile.json]
+# Dry-run (default): preview synced decisions, unmapped topics, and deduped Needs proposals
+bun scripts/sync-relienne.ts <board.gamecanvas|board.json> <repo-dir> [harness-profile.json] --propose-needs
+
+# Write updates and post non-duplicate Needs You questions
+bun scripts/sync-relienne.ts <board.gamecanvas|board.json> <repo-dir> --write --propose-needs --post-needs --as leikhus-sync
 ```
 
 ## Layout

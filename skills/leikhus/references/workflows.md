@@ -6,11 +6,24 @@
 3. **Game Context (`game-context`)** — inspects workspace projects and previews reference-first generation specs (`project`, `preview`, `history`). Never invokes generation.
 4. **Relienne (`canvas`)** — reads `.gamecanvas` boards (`check`, `find`, `get`, `purposes`). Optional: if `canvas` is not installed, `relienne_*` tools are hidden cleanly.
 
-## Syncing Locked Decisions to Harness Evidence
-Only locked decisions with a reason are exported from a Relienne board into a game repo:
+## Syncing Owner Decisions & Reverse-Loop Needs (`relienne_sync`)
+Ownership stays strictly separated:
+- **Relienne (`.gamecanvas`)** owns human taste, visual references, Needs You inbox, and owner decisions (`locked`, `chosen`).
+- **Leikhus (`game-harness`, `game-context`, `gisbrain`)** owns the 26-dimension completeness map, evidence evaluation, and generation context specs.
+- **Game repo code** owns implementation.
+
+`relienne_sync` (MCP) and `scripts/sync-relienne.ts` (CLI) bridge Relienne and Game Harness with dry-run by default and idempotent updates:
+- **Board sources:** reads `.gamecanvas` boards directly via `canvas find` as well as flat `.json` boards.
+- **Decision filtering:** exports non-archived `locked` and `chosen` decisions that carry owner rationale (`ownerSaid`, `quote`, or `reason`), while excluding `candidate` decisions.
+- **Topic mapping & unmapped reporting:** maps decision topics to Game Harness's 26 dimension IDs via `relienne_topic_map` in `harness-profile.json`, links `.leikhus/relienne-decisions.json` as structured file evidence (`{ kind: "file", path: ".leikhus/relienne-decisions.json", source: "automated" }`), and explicitly lists unmapped topics (such as `"Other"`) with counts in the sync summary.
+- **Reverse loop (`Harness gap → Relienne Needs You`):** with `propose_needs=true` (`--propose-needs`), inspects `game-harness coverage` (or explicit `needs` / `--needs-json`) for dimensions missing human judgment and deduplicates against existing board Needs (exact title, `[dimension:...]` tag, and token/substring similarity). With `post_needs=true` + `write=true` (requires `LEIKHUS_MCP_WRITE=1` in MCP, or `--write --post-needs` in CLI), posts non-duplicate Needs attributed via `--as <session>` (`leikhus-sync` by default).
 
 ```bash
-bun scripts/sync-relienne.ts <board.json> <repo-dir> [harness-profile.json]
+# Dry-run decision sync + Needs You gap proposals
+bun scripts/sync-relienne.ts <board.gamecanvas|board.json> <repo-dir> [harness-profile.json] --propose-needs
+
+# Apply .leikhus/relienne-decisions.json + harness-profile.json updates and post deduplicated Needs
+bun scripts/sync-relienne.ts <board.gamecanvas|board.json> <repo-dir> --write --propose-needs --post-needs --as leikhus-sync
 ```
 
 ## Context & Runtime Controls
