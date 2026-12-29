@@ -28,6 +28,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { ParamError, buildArgs, expand, loadRegistry, resolveBin, type Action, type Param, type Tool } from "./registry.ts";
+import { analyzeTaskEvidence, checkReadiness, classifyEmptyResult, findMatchingBoard, prioritizeTopGaps } from "./readiness.ts";
 import { syncRelienneToLeikhus } from "./relienne-sync.ts";
 
 const root = resolve(import.meta.dir, "..");
@@ -71,7 +72,8 @@ function parseToolFilter(raw?: string): Set<string> | null {
 }
 
 const toolFilter = parseToolFilter(process.env.LEIKHUS_MCP_TOOLS);
-const reg = loadRegistry(process.env.LEIKHUS_REGISTRY ?? join(root, "registry", "tools.json"));
+const registryPath = process.env.LEIKHUS_REGISTRY ?? join(root, "registry", "tools.json");
+const reg = loadRegistry(registryPath);
 const roots = [...new Set([
   ...(list(process.env.LEIKHUS_ROOTS).length ? list(process.env.LEIKHUS_ROOTS) : reg.roots),
   join(root, ".workspaces"),
@@ -212,7 +214,7 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
-const server = new McpServer({ name: "leikhus", version: "0.3.0" });
+const server = new McpServer({ name: "leikhus", version: "0.4.0" });
 
 const PROFILE_RE = /^(?!.*\.\.)(?!\/)[A-Za-z0-9._\/-]+\.json$/;
 const SESSION_RE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -241,10 +243,12 @@ function validatePathInRoots(rawPath: string, label: string): string {
 }
 
 const resolvedTools: Array<{ id: string; installed: boolean; bin: string | null; filteredOut: boolean }> = [];
+const resolvedBins = new Map<string, string[] | null>();
 let relienneSyncEnabled = false;
 for (const tool of reg.tools) {
   const filteredOut = !!(toolFilter && !toolFilter.has(tool.id.toLowerCase()));
   const bin = filteredOut ? null : resolveBin(tool);
+  resolvedBins.set(tool.id, bin);
   resolvedTools.push({ id: tool.id, installed: !!bin, bin: bin?.[0] ?? null, filteredOut });
   if (filteredOut || !bin) continue;
   if (tool.id === "relienne") relienneSyncEnabled = true;
@@ -283,7 +287,101 @@ for (const tool of reg.tools) {
         }
         const [exe, ...prefix] = bin;
         const res = await run(exe, [...prefix, ...args], action.tier);
-        return { isError: res.code !== 0, content: [{ type: "text" as const, text: res.out }] };
+        const wsParam = typeof params.ws === "string" ? params.ws : typeof params.root === "string" ? params.root : defaultWorkspace || null;
+        let outText = res.out;
+
+        // Enrich empty results and dead-end errors with why (no_match / no_data / not_connected) and next_step.
+        const hint = classifyEmptyResult(tool.id, action.id, outText, {
+          workspace: wsParam,
+          gisBin: resolvedBins.get("gisbrain") ?? resolveBin(reg.tools.find((t) => t.id === "gisbrain")!),
+          toolEnv,
+        });
+
+        let parsed: any = null;
+        if (outText.startsWith("{")) {
+          try { parsed = JSON.parse(outText); } catch {}
+        }
+
+        if (parsed && typeof parsed === "object") {
+          let changed = false;
+          if (hint.result_reason && !("result_reason" in parsed)) {
+            parsed.result_reason = hint.result_reason;
+            changed = true;
+          }
+          if (hint.next_step && !("next_step" in parsed)) {
+            parsed.next_step = hint.next_step;
+            changed = true;
+          }
+
+          // Compact gisbrain query evidence excerpts so results stay valid JSON and context-friendly.
+          if (tool.id === "gisbrain" && (action.id === "query-pattern" || action.id === "query-mechanic") && res.code === 0) {
+            const clipEv = (ev: any) => Array.isArray(ev)
+              ? ev.slice(0, 2).map((c: any) => ({
+                  reference: c.reference,
+                  excerpt: typeof c.excerpt === "string" && c.excerpt.length > 220 ? `${c.excerpt.slice(0, 217)}...` : c.excerpt,
+                }))
+              : [];
+            for (const key of ["patterns", "principles", "mappings"] as const) {
+              if (Array.isArray(parsed[key])) {
+                parsed[key] = parsed[key].slice(0, 5).map((item: any) => ({
+                  ...item,
+                  evidence: clipEv(item.evidence),
+                }));
+                changed = true;
+              }
+            }
+          }
+
+          // Cap coverage results to at most 5 prioritized gaps, each with its evidence.
+          if (tool.id === "game-harness" && action.id === "coverage" && res.code === 0 && parsed.data && Array.isArray(parsed.data.dimensions)) {
+            const summary = prioritizeTopGaps(parsed.data.dimensions, 5);
+            parsed.data = {
+              map_version: parsed.data.map_version,
+              game: parsed.data.game,
+              counts: parsed.data.counts,
+              top_gaps: summary.top_gaps,
+              total_gaps: summary.total_gaps,
+              omitted_gap_count: summary.omitted_gap_count,
+              note: "Showing at most 5 highest-priority gaps with evidence; never marks anything approved.",
+            };
+            changed = true;
+          }
+
+          // Ground unclear_scope / feature-specific task queries (e.g. "snow cleaning") in real workspace, Relienne & GIS evidence.
+          if (tool.id === "game-harness" && action.id === "assess" && res.code === 0 && parsed.data) {
+            if (Array.isArray(parsed.data.checklist) && parsed.data.checklist.length > 5) {
+              parsed.data.omitted_checklist_count = parsed.data.checklist.length - 5;
+              parsed.data.checklist = parsed.data.checklist.slice(0, 5);
+              changed = true;
+            }
+            const taskText = typeof params.task === "string" ? params.task : "";
+            if (taskText && (parsed.data.verdict === "unclear_scope" || (Array.isArray(parsed.data.touched) && parsed.data.touched.length === 0))) {
+              const boardDirs = roots.filter((r) => /relienne|game canvas/i.test(r));
+              const boardPath = findMatchingBoard(wsParam, boardDirs.length ? boardDirs : ["~/Documents/Relienne", "~/Documents/Game Canvas"]);
+              const gisBin = resolvedBins.get("gisbrain") ?? null;
+              const canvasBin = resolvedBins.get("relienne") ?? null;
+              parsed.data.game_evidence = analyzeTaskEvidence({
+                task: taskText,
+                workspace: wsParam,
+                boardPath,
+                canvasBin,
+                gisBin,
+                toolEnv,
+              });
+              changed = true;
+            }
+          }
+
+          if (changed) outText = compactOutput(JSON.stringify(parsed));
+        } else if (hint.result_reason || hint.next_step) {
+          outText = compactOutput(JSON.stringify({
+            error: outText,
+            ...(hint.result_reason ? { result_reason: hint.result_reason } : {}),
+            ...(hint.next_step ? { next_step: hint.next_step } : {}),
+          }));
+        }
+
+        return { isError: res.code !== 0, content: [{ type: "text" as const, text: outText }] };
       },
     );
   }
@@ -392,25 +490,37 @@ server.registerTool(
   "leikhus_doctor",
   {
     title: "Leikhus: Doctor",
-    description: "Reports installed tools, active filters, allowed roots, and runtime limits.",
-    inputSchema: {},
+    description: "Reports ready or not_ready status for workspace, Game Context, Game Harness, Game Intelligence, and Relienne, with exact next steps.",
+    inputSchema: {
+      workspace: z.string().optional().describe("Optional workspace path to check (defaults to LEIKHUS_WORKSPACE)"),
+    },
     annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
   },
-  async () => {
-    const missing = resolvedTools.filter((t) => !t.filteredOut && !t.installed).map((t) => t.id);
+  async (input) => {
+    const ws = input.workspace?.trim() || defaultWorkspace || null;
+    const readiness = checkReadiness({
+      registryPath,
+      workspace: ws,
+      roots,
+      toolEnv,
+    });
+    const hints = Object.entries(readiness.parts)
+      .filter(([, p]) => p.status === "not_ready" && p.nextStep)
+      .map(([name, p]) => `${name}: ${p.nextStep}`);
     const report = {
-      version: "0.3.0",
+      version: "0.4.0",
+      overall: readiness.overall,
       mode: allowWrite ? "read+write" : "read-only",
       toolFilter: process.env.LEIKHUS_MCP_TOOLS || "all",
       defaultWorkspace: defaultWorkspace || null,
+      workspace: readiness.workspace,
       roots,
       maxChars,
       cacheTtlMs,
       maxConcurrency,
+      parts: readiness.parts,
       tools: resolvedTools,
-      hints: missing.length
-        ? [`Missing tools: ${missing.join(", ")}. Run scripts/mcp-launch.sh (or bun run setup) for Python tools; install Relienne for canvas.`]
-        : [],
+      hints,
     };
     return { isError: false, content: [{ type: "text" as const, text: JSON.stringify(report) }] };
   },

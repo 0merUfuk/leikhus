@@ -1,10 +1,21 @@
 # Leikhus Workflows & Configuration
 
-## The 4-Tool Loop
-1. **Game Harness (`game-harness`)** — maps a task onto the 26 game-dev concerns and reports missing evidence and human-only judgments (`profile-template`, `check-profile`, `coverage`, `assess`, `dimensions`, `inspect-registry`, `validate-evidence`).
-2. **Game Intelligence (`gisbrain`)** — queries the local knowledge base for patterns and mechanics (`stats`, `query-pattern`, `query-mechanic`). Requires a one-time `init` write when creating a fresh DB.
-3. **Game Context (`game-context`)** — inspects workspace projects and previews reference-first generation specs (`project`, `preview`, `history`). Never invokes generation.
-4. **Relienne (`canvas`)** — reads `.gamecanvas` boards (`check`, `find`, `get`, `purposes`). Optional: if `canvas` is not installed, `relienne_*` tools are hidden cleanly.
+## The 4-Tool Loop (One Job Each)
+- **Relienne (`canvas` CLI)** remembers owner decisions, visual references, and Needs You questions. Prefer `canvas` directly for board searches/reads/writes so there is only one board search.
+- **Leikhus** checks what is missing, what conflicts with locked/chosen decisions, and what research patterns apply:
+  1. **Game Harness (`game-harness`)** — maps a task onto the 26 game-dev concerns, caps coverage at 5 prioritized gaps with evidence, grounds unclear-scope queries in workspace docs + synced decisions + GIS, and flags potential `decision_conflicts`.
+  2. **Game Intelligence (`gisbrain`)** — queries the local knowledge base for patterns, principles, and mechanic-emotion mappings (`bun run seed:gis <dir>` seeds local `research/reference-dna` dossiers without an LLM key). Empty results report `result_reason` (`no_match`, `no_data`, or `not_connected`) plus `next_step`.
+  3. **Game Context (`game-context`)** — inspects workspace projects (`tooling-workspace.json`) and previews reference-first generation specs. Never invokes generation.
+  4. **Relienne bridge (`relienne_sync`)** — syncs approved decisions into `.leikhus/relienne-decisions.json` (generated read-only copy) and proposes/posts deduplicated Needs You items. The `relienne_*` MCP read actions remain opt-in (`--tools canvas`).
+
+## One-Line Session Status & Setup
+```bash
+bun run status:line <workspace>           # one line: Relienne sync/waiting/stale needs + Leikhus readiness
+bun run status:line <workspace> --hook    # Claude Code SessionStart JSON hook output
+bun run setup:game <workspace>            # dry-run draft profile, tooling-workspace, GIS seed, decision sync
+bun run setup:game <workspace> --write    # apply safe drafts (add --link-gis to link sealed GIS snapshot)
+bun run seed:gis <research/reference-dna> # deterministic dossier import (no LLM)
+```
 
 ## Syncing Owner Decisions & Reverse-Loop Needs (`relienne_sync`)
 Ownership stays strictly separated:

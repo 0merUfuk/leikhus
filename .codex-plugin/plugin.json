@@ -1,6 +1,6 @@
 {
   "name": "leikhus",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local game development control room: Game Context, Game Harness (26 concerns), Game Intelligence, and optional Relienne (canvas) boards.",
   "author": {
     "name": "Omer Ufuk",
@@ -34,9 +34,9 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Run leikhus_doctor to check which game tools are installed.",
-      "Assess which game-dev concerns a change touches using Game Harness.",
-      "Check my Relienne .gamecanvas board for open problems."
+      "Run leikhus_doctor to check what is ready or not ready for this game.",
+      "Assess what is still missing or conflicts with locked decisions for a new mechanic.",
+      "Search design patterns in Game Intelligence with file:line citations."
     ]
   }
 }

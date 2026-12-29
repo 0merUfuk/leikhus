@@ -1,6 +1,6 @@
 {
   "name": "leikhus",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "description": "Local control center for the AI tool suite: status, actions, run history.",
@@ -10,6 +10,9 @@
     "test": "bun test",
     "typecheck": "bunx tsc --noEmit",
     "setup": "bash scripts/setup.sh",
+    "setup:game": "bun scripts/setup-game.ts",
+    "seed:gis": ".tools/bin/python3 scripts/seed-gis.py",
+    "status:line": "bun scripts/status-line.ts",
     "mcp": "bun server/mcp.ts",
     "mcp:config": "bun scripts/mcp-config.ts",
     "mcp:on": "bash scripts/leikhus-mcp on",

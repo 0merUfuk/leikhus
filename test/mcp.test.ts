@@ -52,7 +52,7 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
 
   test("lists non-hidden read tools plus relienne_sync by default", async () => {
     const c = await connect();
-    expect(c.getServerVersion()?.version).toBe("0.3.0");
+    expect(c.getServerVersion()?.version).toBe("0.4.0");
     const names = (await c.listTools()).tools.map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining([
       "game_context_project",
@@ -93,7 +93,7 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     const doc = await canvasOnly.callTool({ name: "leikhus_doctor", arguments: {} });
     expect(doc.isError).toBeFalsy();
     const report = JSON.parse(text(doc));
-    expect(report.version).toBe("0.3.0");
+    expect(report.version).toBe("0.4.0");
     expect(report.mode).toBe("read-only");
     expect(report.toolFilter).toBe("canvas");
     expect(report.tools.find((t: any) => t.id === "relienne").installed).toBe(true);
@@ -353,7 +353,7 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     await rw.close();
   });
 
-  test("plugin manifests stay valid and share version 0.3.0", () => {
+  test("plugin manifests stay valid and share version 0.4.0", () => {
     const readJson = (p: string) => JSON.parse(readFileSync(join(repoRoot, p), "utf8"));
     const pkg = readJson("package.json");
     const claudePlugin = readJson(".claude-plugin/plugin.json");
@@ -362,15 +362,164 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     const rootPlugin = readJson("plugin.json");
     const codexMarket = readJson(".agents/plugins/marketplace.json");
     const mcpJson = readJson(".plugin-mcp.json");
-    expect(pkg.version).toBe("0.3.0");
-    expect(claudePlugin.version).toBe("0.3.0");
-    expect(claudeMarket.version).toBe("0.3.0");
-    expect(codexPlugin.version).toBe("0.3.0");
-    expect(rootPlugin.version).toBe("0.3.0");
+    expect(pkg.version).toBe("0.4.0");
+    expect(claudePlugin.version).toBe("0.4.0");
+    expect(claudeMarket.version).toBe("0.4.0");
+    expect(codexPlugin.version).toBe("0.4.0");
+    expect(rootPlugin.version).toBe("0.4.0");
     expect(codexPlugin.interface.shortDescription).toBeTruthy();
     expect(codexPlugin.interface.logo).toBe("./brand/leikhus-512.png");
     expect(claudeMarket.plugins[0].name).toBe("leikhus");
     expect(codexMarket.plugins[0].name).toBe("leikhus");
     expect(mcpJson.mcpServers.leikhus.args[0]).toContain("scripts/mcp-launch.sh");
   });
+
+  test("doctor reports ready/not_ready per part with nextStep, empty results explain why, coverage caps at 5 gaps, and snow-cleaning grounds in local evidence", async () => {
+    const emptyWs = join(runDir, "empty-ws");
+    const emptyHome = join(runDir, "empty-home");
+    mkdirSync(emptyWs, { recursive: true });
+    mkdirSync(join(emptyHome, "gis"), { recursive: true });
+
+    // Initialize an empty gisbrain DB inside emptyHome to prove no_data distinction.
+    const gisBin = resolveBin(reg.tools.find((t) => t.id === "gisbrain")!)!;
+    const initRes = Bun.spawnSync([...gisBin, "init"], {
+      env: {
+        ...(process.env as Record<string, string>),
+        GIS_DATA_DIR: join(emptyHome, "gis"),
+        GIS_DB_PATH: join(emptyHome, "gis", "gisbrain.db"),
+      },
+    });
+    expect(initRes.exitCode).toBe(0);
+
+    const cEmpty = await connect({ LEIKHUS_WORKSPACE: emptyWs, LEIKHUS_HOME: emptyHome });
+    const docEmpty = JSON.parse(text(await cEmpty.callTool({ name: "leikhus_doctor", arguments: {} })));
+    expect(docEmpty.overall).toBe("partial"); // workspace is ready; context/harness/gis are not_ready
+    expect(docEmpty.parts.workspace.status).toBe("ready");
+    expect(docEmpty.parts.game_context.status).toBe("not_ready");
+    expect(docEmpty.parts.game_context.nextStep).toContain("setup:game");
+    expect(docEmpty.parts.game_harness.status).toBe("not_ready");
+    expect(docEmpty.parts.game_harness.nextStep).toContain("setup:game");
+    expect(docEmpty.parts.gisbrain.status).toBe("not_ready");
+    expect(docEmpty.parts.gisbrain.nextStep).toContain("seed:gis");
+
+    // Empty initialized GIS DB -> result_reason: "no_data"
+    const qNoData = JSON.parse(text(await cEmpty.callTool({ name: "gisbrain_query_pattern", arguments: { pattern: "weather" } })));
+    expect(qNoData.result_reason).toBe("no_data");
+    expect(qNoData.next_step).toContain("seed:gis");
+
+    // missing_profile -> result_reason: "not_connected" + next_step
+    const covMissing = await cEmpty.callTool({ name: "game_harness_coverage", arguments: {} });
+    expect(covMissing.isError).toBe(true);
+    const covMissingJson = JSON.parse(text(covMissing));
+    expect(covMissingJson.result_reason).toBe("not_connected");
+    expect(covMissingJson.next_step).toContain("setup:game");
+    await cEmpty.close();
+
+    // Missing DB file -> result_reason: "not_connected"
+    const cNoDb = await connect({ LEIKHUS_WORKSPACE: emptyWs, LEIKHUS_HOME: join(runDir, "nonexistent-home") });
+    const qNotConn = JSON.parse(text(await cNoDb.callTool({ name: "gisbrain_query_pattern", arguments: { pattern: "snow" } })));
+    expect(qNotConn.result_reason).toBe("not_connected");
+    await cNoDb.close();
+
+    // One-command setup (dry-run then --write) on a disposable game workspace with a tracker & research doc.
+    const docWs = join(runDir, "snow-game");
+    mkdirSync(join(docWs, ".claude", "shared"), { recursive: true });
+    writeFileSync(join(docWs, "CONTEXT.md"), "# Demo Game\nSolo and duo cleaning.\n");
+    writeFileSync(
+      join(docWs, ".claude", "shared", "look-tracker.md"),
+      [
+        "# Look Tracker",
+        "- **Snow and ice on glass:** ledge snow band and steam are not judged yet.",
+        "- **Heat add-on:** price 150 is a placeholder, not joined.",
+        "- **Snow cleaning:** squeegee melt-water trail sent back for polish.",
+      ].join("\n"),
+    );
+
+    const drySetup = Bun.spawnSync([process.execPath, join(repoRoot, "scripts", "setup-game.ts"), docWs, "--db", join(emptyHome, "gis", "gisbrain.db"), "--json"]);
+    expect(drySetup.exitCode).toBe(0);
+    expect(JSON.parse(drySetup.stdout.toString()).dryRun).toBe(true);
+    expect(existsSync(join(docWs, "harness-profile.json"))).toBe(false);
+
+    const realSetup = Bun.spawnSync([process.execPath, join(repoRoot, "scripts", "setup-game.ts"), docWs, "--write", "--db", join(emptyHome, "gis", "gisbrain.db"), "--json"]);
+    expect(realSetup.exitCode).toBe(0);
+    expect(existsSync(join(docWs, "harness-profile.json"))).toBe(true);
+    const setupJson = JSON.parse(realSetup.stdout.toString());
+    expect(setupJson.readiness.parts.game_harness.status).toBe("ready");
+
+    // Seed emptyHome DB from reference-dna if available locally, to verify no_match vs hits.
+    const localDossier = join(homedir(), "Repositories", "game", "games", "skyscraper-cleaners", "research", "reference-dna");
+    const seededHome = join(runDir, "seeded-home");
+    let useHome = emptyHome;
+    if (existsSync(localDossier)) {
+      mkdirSync(join(seededHome, "gis"), { recursive: true });
+      const pyBin = join(repoRoot, ".tools", "bin", "python3");
+      const seed = Bun.spawnSync([pyBin, join(repoRoot, "scripts", "seed-gis.py"), localDossier, "--db", join(seededHome, "gis", "gisbrain.db")]);
+      expect(seed.exitCode).toBe(0);
+      useHome = seededHome;
+    }
+
+    const cReady = await connect({ LEIKHUS_WORKSPACE: docWs, LEIKHUS_HOME: useHome });
+    const checkProf = JSON.parse(text(await cReady.callTool({ name: "game_harness_check_profile", arguments: {} })));
+    expect(checkProf.data.valid).toBe(true);
+
+    // Coverage caps at 5 gaps with evidence.
+    const cov = JSON.parse(text(await cReady.callTool({ name: "game_harness_coverage", arguments: {} })));
+    expect(cov.data.top_gaps.length).toBeLessThanOrEqual(5);
+    expect(cov.data.top_gaps.length).toBeGreaterThan(0);
+    expect(cov.data.total_gaps).toBeGreaterThanOrEqual(cov.data.top_gaps.length);
+    expect(typeof cov.data.omitted_gap_count).toBe("number");
+
+    // "What is still missing for snow cleaning?" returns specific grounded gaps citing look-tracker.md lines
+    // and flags potential conflicts against synced chosen/locked Relienne decisions.
+    mkdirSync(join(docWs, ".leikhus"), { recursive: true });
+    writeFileSync(
+      join(docWs, ".leikhus", "relienne-decisions.json"),
+      JSON.stringify({
+        synced_at: "2026-12-28T10:00:00Z",
+        decisions: [
+          {
+            id: "dec-snow-glass",
+            title: "Snow and ice on the glass look",
+            topic: "glass",
+            status: "chosen",
+            owner_said: "Yes, looks right",
+            decided_on: "2026-12-28",
+          },
+        ],
+      }),
+    );
+
+    const snowAssess = JSON.parse(text(await cReady.callTool({ name: "game_harness_assess", arguments: { task: "What is still missing for snow cleaning?" } })));
+    expect(snowAssess.data.game_evidence).toBeDefined();
+    expect(snowAssess.data.game_evidence.top_gaps.length).toBeGreaterThan(0);
+    expect(snowAssess.data.game_evidence.top_gaps.length).toBeLessThanOrEqual(5);
+    expect(JSON.stringify(snowAssess.data.game_evidence.top_gaps)).toContain("look-tracker.md:");
+    expect(snowAssess.data.game_evidence.decision_conflicts.length).toBeGreaterThan(0);
+    expect(snowAssess.data.game_evidence.decision_conflicts[0].decision_id).toBe("dec-snow-glass");
+
+    // status:line prints a single line, exits 0, and supports --hook SessionStart JSON.
+    const sl = Bun.spawnSync([process.execPath, join(repoRoot, "scripts", "status-line.ts"), docWs], {
+      env: { ...(process.env as Record<string, string>), LEIKHUS_HOME: useHome },
+    });
+    expect(sl.exitCode).toBe(0);
+    const slOut = sl.stdout.toString().trim();
+    expect(slOut.split("\n")).toHaveLength(1);
+    expect(slOut).toContain("Leikhus:");
+    const slHook = Bun.spawnSync([process.execPath, join(repoRoot, "scripts", "status-line.ts"), docWs, "--hook"], {
+      env: { ...(process.env as Record<string, string>), LEIKHUS_HOME: useHome },
+    });
+    expect(slHook.exitCode).toBe(0);
+    const hookJson = JSON.parse(slHook.stdout.toString());
+    expect(hookJson.hookSpecificOutput.hookEventName).toBe("SessionStart");
+    expect(hookJson.hookSpecificOutput.additionalContext).toContain("Leikhus:");
+
+    if (existsSync(localDossier)) {
+      const qClean = JSON.parse(text(await cReady.callTool({ name: "gisbrain_query_pattern", arguments: { pattern: "clean" } })));
+      expect(qClean.patterns.length).toBeGreaterThan(0);
+      const qNoMatch = JSON.parse(text(await cReady.callTool({ name: "gisbrain_query_pattern", arguments: { pattern: "zzzxqwnonexistentterm" } })));
+      expect(qNoMatch.result_reason).toBe("no_match");
+      expect(qNoMatch.next_step).toContain("gisbrain_stats");
+    }
+    await cReady.close();
+  }, 15_000);
 });

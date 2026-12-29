@@ -33,9 +33,17 @@ Leikhus ships native plugin and marketplace manifests (`.claude-plugin/`, `.code
   ```
   Then enable/disable **Leikhus** per project or globally in `/plugin`.
 - **Codex:** add `0merUfuk/leikhus` via the plugin manager (`codex plugin`) to load the shared skill and `.mcp.json`.
-- **Diagnostics:** call `leikhus_doctor` inside any session to see installed tools, versions, allowed roots, active tool filter, and fix hints.
+- **One-command setup & session status:**
+  ```bash
+  bun run setup:game ~/Repositories/my-game            # dry-run draft harness-profile.json, tooling-workspace.json, GIS seed, Relienne sync
+  bun run setup:game ~/Repositories/my-game --write    # apply safe drafts (never marks anything approved)
+  bun run seed:gis <path/to/research/reference-dna>    # seed local pattern library from Markdown dossiers (no LLM key)
+  bun run status:line ~/Repositories/my-game           # one line: Relienne sync/waiting/stale needs + Leikhus readiness (--hook for SessionStart)
+  ```
+- **One job each:** use Relienne's `canvas` CLI directly for searching/reading/recording owner decisions, pictures, and Needs You questions. Use **Leikhus** to check what is missing (capped at 5 prioritized gaps with evidence), flag potential `decision_conflicts` against `.leikhus/relienne-decisions.json`, and query `gisbrain` design patterns (empty results say `no_match`, `no_data`, or `not_connected` with `next_step`).
+- **Diagnostics:** call `leikhus_doctor` inside any session to see `ready` / `not_ready` / `optional_missing` status for each part (`workspace`, `game_context`, `game_harness`, `gisbrain`, `relienne`) with exact next steps.
 
-Relienne (`canvas`) is optional: if it isn't installed on a user's machine, `relienne_*` tools are skipped cleanly with zero errors.
+Relienne (`canvas`) is optional: if it isn't installed on a user's machine, `relienne_*` tools are skipped cleanly with zero errors. If you already use `canvas` directly, prefer `--tools core` so you don't duplicate board search.
 
 ## Use it from Claude and Codex (manual MCP toggle)
 

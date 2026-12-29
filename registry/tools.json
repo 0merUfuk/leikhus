@@ -385,7 +385,7 @@
             "--pattern",
             "{pattern}",
             "--limit",
-            "20"
+            "5"
           ],
           "tier": "read",
           "params": [
@@ -406,7 +406,7 @@
             "--mechanic",
             "{mechanic}",
             "--limit",
-            "20"
+            "5"
           ],
           "tier": "read",
           "params": [
