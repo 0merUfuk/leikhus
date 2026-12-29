@@ -66,7 +66,9 @@ function main() {
 
   let relSummary = "Relienne: not installed";
   if (relStatus) {
-    const bits: string[] = [`synced ${formatDateShort(relStatus.synced_at)}`];
+    const staleTag = relStatus.board_stale ? " (stale)" : "";
+    const bits: string[] = [`synced ${formatDateShort(relStatus.synced_at)}${staleTag}`];
+    if (!relStatus.decisions_synced_at) bits.push("decisions unsynced");
     if (relStatus.waiting_decisions !== null) {
       bits.push(`${relStatus.waiting_decisions} waiting decision${relStatus.waiting_decisions === 1 ? "" : "s"}`);
     }

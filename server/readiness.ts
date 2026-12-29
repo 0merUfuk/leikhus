@@ -63,6 +63,8 @@ export interface DecisionConflict {
 export interface RelienneBoardStatus {
   board: string;
   synced_at: string | null;
+  board_stale: boolean | null;
+  decisions_synced_at: string | null;
   waiting_decisions: number | null;
   pending_pictures: number | null;
   pending_models: number | null;
@@ -632,6 +634,8 @@ export function getRelienneStatus(
   const status: RelienneBoardStatus = {
     board: boardPath,
     synced_at: null,
+    board_stale: null,
+    decisions_synced_at: null,
     waiting_decisions: null,
     pending_pictures: null,
     pending_models: null,
@@ -646,11 +650,22 @@ export function getRelienneStatus(
     if (existsSync(snapPath)) {
       try {
         const snap = JSON.parse(readFileSync(snapPath, "utf8")) as { synced_at?: string };
-        if (typeof snap.synced_at === "string") status.synced_at = snap.synced_at;
+        if (typeof snap.synced_at === "string") status.decisions_synced_at = snap.synced_at;
       } catch {
         // ignore unreadable snapshot
       }
     }
+  }
+
+  // Prefer the board's own sync timestamp from `canvas status --json` so a newer
+  // `.leikhus/relienne-decisions.json` export never masks a stale board.
+  const boardStatusRes = safeExecJson(canvasBin, ["status", "--file", boardPath, "--json"]);
+  if (boardStatusRes.ok && boardStatusRes.data) {
+    const syncObj = boardStatusRes.data.sync as { lastSyncedAt?: unknown; stale?: unknown } | undefined;
+    if (typeof syncObj?.lastSyncedAt === "string") status.synced_at = syncObj.lastSyncedAt;
+    if (typeof syncObj?.stale === "boolean") status.board_stale = syncObj.stale;
+    if (typeof boardStatusRes.data.openNeeds === "number") status.open_needs = boardStatusRes.data.openNeeds;
+    if (typeof boardStatusRes.data.staleNeeds === "number") status.stale_needs = boardStatusRes.data.staleNeeds;
   }
 
   try {
@@ -671,16 +686,18 @@ export function getRelienneStatus(
     status.error = (err as Error).message?.slice(0, 120) || "canvas sync --dry-run failed";
   }
 
-  const needsRes = safeExecJson(canvasBin, ["find", "--file", boardPath, "--type", "need", "--limit", "100", "--json"]);
-  if (needsRes.ok && needsRes.data) {
-    const items = Array.isArray(needsRes.data.items) ? needsRes.data.items : [];
-    status.open_needs = typeof needsRes.data.total === "number" ? needsRes.data.total : items.length;
-    const cutoff = Date.now() - staleDays * 86_400_000;
-    status.stale_needs = items.filter((it: any) => {
-      if (it?.archived) return false;
-      const ts = Date.parse(it?.created ?? it?.updated ?? "");
-      return Number.isFinite(ts) && ts < cutoff;
-    }).length;
+  if (status.open_needs === null || status.stale_needs === null) {
+    const needsRes = safeExecJson(canvasBin, ["find", "--file", boardPath, "--type", "need", "--limit", "100", "--json"]);
+    if (needsRes.ok && needsRes.data) {
+      const items = Array.isArray(needsRes.data.items) ? needsRes.data.items : [];
+      status.open_needs = typeof needsRes.data.total === "number" ? needsRes.data.total : items.length;
+      const cutoff = Date.now() - staleDays * 86_400_000;
+      status.stale_needs = items.filter((it: any) => {
+        if (it?.archived) return false;
+        const ts = Date.parse(it?.created ?? it?.updated ?? "");
+        return Number.isFinite(ts) && ts < cutoff;
+      }).length;
+    }
   }
   return status;
 }
