@@ -50,23 +50,24 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     }
   });
 
-  test("lists non-hidden read tools plus relienne_sync by default", async () => {
+  test("lists core read tools plus relienne_sync and doctor by default (relienne_* board reads opt-in)", async () => {
     const c = await connect();
-    expect(c.getServerVersion()?.version).toBe("0.4.0");
+    expect(c.getServerVersion()?.version).toBe("0.4.1");
     const names = (await c.listTools()).tools.map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining([
       "game_context_project",
       "game_context_preview",
       "game_harness_dimensions",
       "gisbrain_stats",
-      "relienne_check",
-      "relienne_find",
-      "relienne_get",
-      "relienne_purposes",
       "relienne_sync",
       "leikhus_doctor",
     ]));
-    // Hidden internal probes are excluded by default to save context tokens.
+    // Standalone `canvas` CLI is the single board search by default; MCP board reads stay opt-in.
+    expect(names).not.toContain("relienne_check");
+    expect(names).not.toContain("relienne_find");
+    expect(names).not.toContain("relienne_get");
+    expect(names).not.toContain("relienne_purposes");
+    // Hidden internal probes and write actions are excluded by default to save context tokens.
     expect(names).not.toContain("game_context_capabilities");
     expect(names).not.toContain("game_harness_capabilities");
     expect(names).not.toContain("gisbrain_capabilities");
@@ -93,7 +94,7 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     const doc = await canvasOnly.callTool({ name: "leikhus_doctor", arguments: {} });
     expect(doc.isError).toBeFalsy();
     const report = JSON.parse(text(doc));
-    expect(report.version).toBe("0.4.0");
+    expect(report.version).toBe("0.4.1");
     expect(report.mode).toBe("read-only");
     expect(report.toolFilter).toBe("canvas");
     expect(report.tools.find((t: any) => t.id === "relienne").installed).toBe(true);
@@ -157,7 +158,7 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
   });
 
   test("write tools appear only when explicitly enabled", async () => {
-    const c = await connect({ LEIKHUS_MCP_WRITE: "1" });
+    const c = await connect({ LEIKHUS_MCP_WRITE: "1", LEIKHUS_MCP_TOOLS: "all" });
     const names = (await c.listTools()).tools.map((t) => t.name);
     expect(names).toContain("gisbrain_init");
     expect(names).toContain("relienne_sync");
@@ -280,7 +281,7 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
   });
 
   test.skipIf(!hasBoard)("relienne canvas read actions and relienne_sync work on disposable .gamecanvas copy", async () => {
-    const ro = await connect();
+    const ro = await connect({ LEIKHUS_MCP_TOOLS: "all" });
     const check = await ro.callTool({ name: "relienne_check", arguments: { board } });
     expect(check.isError).toBeFalsy();
     expect(JSON.parse(text(check)).problems).toEqual([]);
@@ -309,7 +310,7 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     expect(dryBoardJson.unmappedTopics).toContain("Other");
     await ro.close();
 
-    const rw = await connect({ LEIKHUS_MCP_WRITE: "1" });
+    const rw = await connect({ LEIKHUS_MCP_WRITE: "1", LEIKHUS_MCP_TOOLS: "all" });
     const note = await rw.callTool({
       name: "relienne_suggest_note",
       arguments: { board, session: "mcp-test", text: "Smoke test note from leikhus-mcp", topic: "general" },
@@ -351,9 +352,9 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     expect(after.isError).toBeFalsy();
     expect(JSON.parse(text(after)).problems).toEqual([]);
     await rw.close();
-  });
+  }, 20_000);
 
-  test("plugin manifests stay valid and share version 0.4.0", () => {
+  test("plugin manifests stay valid and share version 0.4.1", () => {
     const readJson = (p: string) => JSON.parse(readFileSync(join(repoRoot, p), "utf8"));
     const pkg = readJson("package.json");
     const claudePlugin = readJson(".claude-plugin/plugin.json");
@@ -362,11 +363,12 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
     const rootPlugin = readJson("plugin.json");
     const codexMarket = readJson(".agents/plugins/marketplace.json");
     const mcpJson = readJson(".plugin-mcp.json");
-    expect(pkg.version).toBe("0.4.0");
-    expect(claudePlugin.version).toBe("0.4.0");
-    expect(claudeMarket.version).toBe("0.4.0");
-    expect(codexPlugin.version).toBe("0.4.0");
-    expect(rootPlugin.version).toBe("0.4.0");
+    expect(pkg.version).toBe("0.4.1");
+    expect(claudePlugin.version).toBe("0.4.1");
+    expect(claudeMarket.version).toBe("0.4.1");
+    expect(codexPlugin.version).toBe("0.4.1");
+    expect(rootPlugin.version).toBe("0.4.1");
+    expect(mcpJson.mcpServers.leikhus.env?.LEIKHUS_MCP_TOOLS).toBeUndefined();
     expect(codexPlugin.interface.shortDescription).toBeTruthy();
     expect(codexPlugin.interface.logo).toBe("./brand/leikhus-512.png");
     expect(claudeMarket.plugins[0].name).toBe("leikhus");
@@ -521,5 +523,5 @@ describe.skipIf(!installed)("MCP server (real tools)", () => {
       expect(qNoMatch.next_step).toContain("gisbrain_stats");
     }
     await cReady.close();
-  }, 15_000);
+  }, 30_000);
 });

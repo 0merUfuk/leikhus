@@ -12,7 +12,7 @@
  * Env:
  *   LEIKHUS_WORKSPACE      default workspace folder for dir params named root/ws
  *   LEIKHUS_ROOTS          allowed folders (comma list; overrides registry roots)
- *   LEIKHUS_MCP_TOOLS      comma list of tool ids or presets (core, canvas, all)
+ *   LEIKHUS_MCP_TOOLS      default (core + relienne_sync), core, canvas, all, or comma list of tool ids
  *   LEIKHUS_MCP_WRITE=1    also expose write-tier actions (never lock/choose/owner-confirm)
  *   LEIKHUS_MCP_INCLUDE_HIDDEN=1  also expose hidden health-probe actions
  *   LEIKHUS_MCP_MAX_CHARS  response truncation limit in chars (default 64000, max 262144)
@@ -59,19 +59,22 @@ const TOOL_PRESETS: Record<string, string[]> = {
   all: [],
 };
 
-function parseToolFilter(raw?: string): Set<string> | null {
+function parseToolFilter(raw?: string): { filter: Set<string> | null; isDefault: boolean } {
   const items = list(raw).map((s) => s.toLowerCase());
-  if (!items.length || items.includes("all")) return null;
+  if (!items.length || items.includes("default")) {
+    return { filter: new Set(TOOL_PRESETS.core), isDefault: true };
+  }
+  if (items.includes("all")) return { filter: null, isDefault: false };
   const out = new Set<string>();
   for (const item of items) {
     const preset = TOOL_PRESETS[item];
     if (preset?.length) for (const id of preset) out.add(id);
     else out.add(item);
   }
-  return out;
+  return { filter: out, isDefault: false };
 }
 
-const toolFilter = parseToolFilter(process.env.LEIKHUS_MCP_TOOLS);
+const { filter: toolFilter, isDefault: isDefaultToolFilter } = parseToolFilter(process.env.LEIKHUS_MCP_TOOLS);
 const registryPath = process.env.LEIKHUS_REGISTRY ?? join(root, "registry", "tools.json");
 const reg = loadRegistry(registryPath);
 const roots = [...new Set([
@@ -214,7 +217,7 @@ for (const sig of ["SIGINT", "SIGTERM"] as const) {
   });
 }
 
-const server = new McpServer({ name: "leikhus", version: "0.4.0" });
+const server = new McpServer({ name: "leikhus", version: "0.4.1" });
 
 const PROFILE_RE = /^(?!.*\.\.)(?!\/)[A-Za-z0-9._\/-]+\.json$/;
 const SESSION_RE = /^[A-Za-z0-9._-]{1,64}$/;
@@ -250,8 +253,12 @@ for (const tool of reg.tools) {
   const bin = filteredOut ? null : resolveBin(tool);
   resolvedBins.set(tool.id, bin);
   resolvedTools.push({ id: tool.id, installed: !!bin, bin: bin?.[0] ?? null, filteredOut });
+  // Keep relienne_sync available in default mode (when canvas is installed) without duplicating
+  // standalone `canvas` board search/read tools (`relienne_check`, `find`, `get`, `purposes`).
+  if (tool.id === "relienne" && (isDefaultToolFilter || !filteredOut) && resolveBin(tool)) {
+    relienneSyncEnabled = true;
+  }
   if (filteredOut || !bin) continue;
-  if (tool.id === "relienne") relienneSyncEnabled = true;
   for (const action of tool.actions) {
     if (action.hidden && !includeHidden) continue;
     if (action.tier === "write" && !allowWrite) continue;
@@ -508,10 +515,10 @@ server.registerTool(
       .filter(([, p]) => p.status === "not_ready" && p.nextStep)
       .map(([name, p]) => `${name}: ${p.nextStep}`);
     const report = {
-      version: "0.4.0",
+      version: "0.4.1",
       overall: readiness.overall,
       mode: allowWrite ? "read+write" : "read-only",
-      toolFilter: process.env.LEIKHUS_MCP_TOOLS || "all",
+      toolFilter: process.env.LEIKHUS_MCP_TOOLS || "default",
       defaultWorkspace: defaultWorkspace || null,
       workspace: readiness.workspace,
       roots,

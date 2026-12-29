@@ -63,7 +63,7 @@ In Claude Code this uses `--scope local` (no git noise, no bleed into other repo
 ### Context & performance guards
 
 - **Hidden probes skipped:** internal health actions (`capabilities`, `schema`) are omitted unless `LEIKHUS_MCP_INCLUDE_HIDDEN=1`.
-- **Tool filtering:** `LEIKHUS_MCP_TOOLS` accepts `all`, `core`, `canvas`, or a comma list of tool ids—skipped tools aren't even probed on disk.
+- **Tool filtering:** `LEIKHUS_MCP_TOOLS` defaults to `core` + `relienne_sync` (so standalone `canvas` stays the single board search). Pass `all` or `canvas` to opt into `relienne_*` board read/write actions, `core` for strictly non-Relienne tools, or a comma list of tool ids—skipped tools aren't even probed on disk.
 - **Compact responses:** JSON output is minified and capped at `LEIKHUS_MCP_MAX_CHARS` (default `64000`).
 - **Low overhead:** read calls use a short TTL cache (`LEIKHUS_MCP_CACHE_MS`, default `15000`, cleared on any write) and subprocesses are capped at `LEIKHUS_MCP_CONCURRENCY` (default `4`).
 - **Safety:** read-only by default, allowed roots enforced (`LEIKHUS_ROOTS`), no shell execution. `LEIKHUS_MCP_WRITE=1` exposes sample workspace, knowledge base setup, and Relienne `--as <session>` notes/suggestions/needs—never lock/choose/owner-confirm actions. `Relienne.app` itself stays free of bundled MCP or telemetry.

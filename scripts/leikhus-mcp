@@ -116,7 +116,7 @@ done
 case "$cmd" in
   on)
     WS="$PROJECT"
-    [ -n "$TOOLS" ] || TOOLS="all"
+    [ -n "$TOOLS" ] || TOOLS="default"
     if [ -n "$GLOBAL" ]; then
       CLAUDE_SCOPE="user"
       CODEX_CFG="$GLOBAL_CODEX_CFG"
@@ -130,7 +130,7 @@ case "$cmd" in
 
     (cd "$PROJECT" && claude mcp remove leikhus --scope "$CLAUDE_SCOPE" >/dev/null 2>&1 || true)
     ENVS=(-e "LEIKHUS_WORKSPACE=$WS")
-    [ "$TOOLS" != "all" ] && ENVS+=(-e "LEIKHUS_MCP_TOOLS=$TOOLS")
+    [ "$TOOLS" != "default" ] && ENVS+=(-e "LEIKHUS_MCP_TOOLS=$TOOLS")
     [ -n "$WRITE" ] && ENVS+=(-e "LEIKHUS_MCP_WRITE=1")
     (cd "$PROJECT" && claude mcp add leikhus --scope "$CLAUDE_SCOPE" "${ENVS[@]}" -- "$BUN" "$SCRIPT" >/dev/null)
 

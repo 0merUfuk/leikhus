@@ -40,7 +40,7 @@ bun scripts/sync-relienne.ts <board.gamecanvas|board.json> <repo-dir> --write --
 ## Context & Runtime Controls
 | Env var | Default | Purpose |
 | :--- | :--- | :--- |
-| `LEIKHUS_MCP_TOOLS` | `all` | Preset (`all`, `core`, `canvas`) or comma list of tool ids |
+| `LEIKHUS_MCP_TOOLS` | `default` | `default` (`core` + `relienne_sync`), `core`, `canvas` (opt-in `relienne_*`), `all`, or comma list of tool ids |
 | `LEIKHUS_MCP_WRITE` | unset | Set `1` to expose guarded write actions |
 | `LEIKHUS_MCP_INCLUDE_HIDDEN` | unset | Set `1` to expose internal health-probe actions |
 | `LEIKHUS_MCP_MAX_CHARS` | `64000` | Truncation ceiling for tool outputs (minified JSON) |
